@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <title>YT AutoMix 80s v4.4.0 — Picture-Disc Dual Deck, Stanze &amp; Stampa A4</title>
+  <title>YT AutoMix 80s v4.4.3 — Picture-Disc Dual Deck, Stanze &amp; Stampa A4</title>
   <style>
     /* =====================================================================
        1. DESIGN TOKENS & PALETTE CONSOLE DJ (WCAG AA)
@@ -539,7 +539,7 @@
         <div class="brand">
           <div class="brand-icon" aria-hidden="true">DJ</div>
           <div>
-            <h1>YT AutoMix 80s <span style="color:var(--deck-a);">v4.4.0</span></h1>
+            <h1>YT AutoMix 80s <span style="color:var(--deck-a);">v4.4.3</span></h1>
             <p>Picture-Disc Dual Deck • Countdown &amp; Hold • Talkover • Cronologia • Stampa A4</p>
           </div>
         </div>
@@ -550,6 +550,7 @@
           <button type="button" id="btnStopAll" class="btn btn-danger">Stop</button>
           <button type="button" id="btnOpenPrintTop" class="btn btn-a">Stampa A4</button>
           <button type="button" id="btnToggleNoApi" class="btn btn-sm">No-API</button>
+          <button type="button" id="btnResetSettings" class="btn btn-sm">Reset impostazioni</button>
           <button type="button" id="btnToggleDiag" class="btn btn-sm">Log</button>
         </div>
       </div>
@@ -760,6 +761,7 @@
             <button type="button" id="btnBpmMatch" class="btn btn-sm">BPM ±15</button>
             <button type="button" id="btnSortBpm" class="btn btn-sm">Ordina BPM</button>
             <input type="search" id="searchInput" placeholder="Filtra titolo, artista, BPM..." aria-label="Filtra scaletta" />
+            <button type="button" id="btnAutoFixBlocked" class="btn btn-sm btn-a hidden">Sostituisci ID bloccati</button>
             <button type="button" id="btnResetErrors" class="btn btn-sm btn-warn hidden">Azzera errori</button>
           </div>
         </div>
@@ -954,6 +956,25 @@
       const IS_HTTP = location.protocol === 'http:' || location.protocol === 'https:';
       const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
+      const DEFAULT_SETTINGS = Object.freeze({
+        crossfadeSec: 6,
+        curve: 'equalPower',
+        introTrim: 0,
+        outroTrim: 4,
+        fadeAfterSec: 0,
+        startMuted: false,
+        autoUnmuteOnTransition: true,
+        autoNext: true,
+        repeat: true,
+        shuffle: false,
+        masterVol: 90,
+        masterMuted: false,
+        talkover: false,
+        noApiMode: false,
+        searchEndpoint: 'api/yt-search.php',
+        roomsEndpoint: 'api/stanze.php'
+      });
+
       const DEFAULT_TRACKS_80 = [
         { artist: 'Michael Jackson', title: 'Billie Jean', videoId: 'Zi_XLOBDo_Y', fallbackId: 'Kr4EQDVETuA', musicId: 'Kr4EQDVETuA', bpm: '117', durationSec: 296 },
         { artist: 'a-ha', title: 'Take on Me', videoId: 'djV11Xbc914', bpm: '169', durationSec: 244 },
@@ -984,6 +1005,10 @@
         153: 'Referrer non valido (serve http/https).'
       };
 
+      const AUTO_FALLBACK_IDS = {
+        // Mappa opzionale: "ID_BLOCCATO": "ID_ALTERNATIVO_11_CARATTERI"
+      };
+
       const $ = (id) => document.getElementById(id);
 
       const state = {
@@ -991,14 +1016,7 @@
         activeRoomId: null,
         rooms: [],
         playedLog: [],
-        settings: {
-          crossfadeSec: 6, curve: 'equalPower', introTrim: 0, outroTrim: 4,
-          fadeAfterSec: 0, startMuted: false, autoUnmuteOnTransition: true,
-          autoNext: true, repeat: true, shuffle: false, masterVol: 90, masterMuted: false,
-          talkover: false,
-          noApiMode: false,
-          searchEndpoint: 'api/yt-search.php', roomsEndpoint: 'api/stanze.php'
-        },
+        settings: { ...DEFAULT_SETTINGS },
         printScope: 'active',
         includePrintHistory: true,
         bpmMatchActive: false,
@@ -1030,7 +1048,7 @@
       }
 
       /* =====================================================================
-         UTILITY VALIDAZIONE, PARSING & SICUREZZA
+         UTILITY VALIDAZIONE, PARSING, SANITIZZAZIONE & SICUREZZA
          ===================================================================== */
       function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
       function getValidYtId(raw) { const s = String(raw || '').trim(); return YT_ID_RE.test(s) ? s : null; }
@@ -1112,7 +1130,7 @@
         let rawEnd = (t.endSec !== null && t.endSec !== '' && Number.isFinite(Number(t.endSec))) ? Math.max(0, Number(t.endSec)) : null;
         if (rawStart !== null && rawEnd !== null && rawEnd <= rawStart) rawEnd = null;
         return {
-          uid: t.uid || uid(),
+          uid: (typeof t.uid === 'string' && t.uid.trim()) ? t.uid.trim() : uid(),
           artist: String(t.artist || '').trim(),
           title: String(t.title || `YouTube (${vid})`).trim(),
           videoId: vid,
@@ -1153,6 +1171,121 @@
           if (i < room.tracks.length - 1) tot = Math.max(0, tot - Math.min(span, state.settings.crossfadeSec));
         });
         return Math.round(tot);
+      }
+
+      function sanitizeEndpoint(val, fallback) {
+        if (typeof val !== 'string') return fallback;
+        const s = val.trim();
+        if (!s || /^(javascript|data|vbscript):/i.test(s)) return fallback;
+        return s.slice(0, 120);
+      }
+
+      function sanitizeSettings(raw) {
+        const src = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? raw : {};
+        let repaired = false;
+
+        const checkNum = (key, min, max) => {
+          const val = src[key];
+          const n = Number(val);
+          if (val === undefined || !Number.isFinite(n) || n < min || n > max) {
+            if (val !== undefined) repaired = true;
+            return DEFAULT_SETTINGS[key];
+          }
+          return n;
+        };
+
+        const curve = (src.curve === 'equalPower' || src.curve === 'linear')
+          ? src.curve
+          : (src.curve !== undefined && (repaired = true), DEFAULT_SETTINGS.curve);
+
+        const checkBool = (key) => {
+          if (typeof src[key] !== 'boolean') {
+            if (src[key] !== undefined) repaired = true;
+            return DEFAULT_SETTINGS[key];
+          }
+          return src[key];
+        };
+
+        const settings = {
+          crossfadeSec: Math.round(checkNum('crossfadeSec', 0, 15)),
+          curve,
+          introTrim: Math.round(checkNum('introTrim', 0, 30)),
+          outroTrim: Math.round(checkNum('outroTrim', 0, 30)),
+          fadeAfterSec: Math.round(checkNum('fadeAfterSec', 0, 240)),
+          startMuted: checkBool('startMuted'),
+          autoUnmuteOnTransition: checkBool('autoUnmuteOnTransition'),
+          autoNext: checkBool('autoNext'),
+          repeat: checkBool('repeat'),
+          shuffle: checkBool('shuffle'),
+          masterVol: Math.round(checkNum('masterVol', 0, 100)),
+          masterMuted: checkBool('masterMuted'),
+          talkover: checkBool('talkover'),
+          noApiMode: checkBool('noApiMode'),
+          searchEndpoint: sanitizeEndpoint(src.searchEndpoint, DEFAULT_SETTINGS.searchEndpoint),
+          roomsEndpoint: sanitizeEndpoint(src.roomsEndpoint, DEFAULT_SETTINGS.roomsEndpoint)
+        };
+
+        return { settings, repaired };
+      }
+
+      function validateStoragePayload(parsed) {
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+        if (!Array.isArray(parsed.rooms) || !parsed.rooms.length) return null;
+        return parsed;
+      }
+
+      function sanitizeImportedRoom(rawRoom, existingCodes = new Set()) {
+        if (!rawRoom || typeof rawRoom !== 'object' || Array.isArray(rawRoom)) return null;
+
+        const rawTracks = Array.isArray(rawRoom.tracks) ? rawRoom.tracks : [];
+        const tracks = [];
+        const seenUids = new Set();
+        let droppedTracks = 0;
+
+        rawTracks.forEach((tr) => {
+          if (!tr || typeof tr !== 'object') {
+            droppedTracks++;
+            return;
+          }
+          const norm = normalizeTrack(tr);
+          if (!norm) {
+            droppedTracks++;
+            return;
+          }
+          if (seenUids.has(norm.uid)) norm.uid = uid();
+          seenUids.add(norm.uid);
+          tracks.push(norm);
+        });
+
+        let code = normalizeCode(rawRoom.code) || 'IMPORT';
+        if (existingCodes.has(code)) {
+          const base = code.slice(0, 18);
+          let suffix = 2;
+          while (existingCodes.has(`${base}_${suffix}`) && suffix < 100) suffix++;
+          code = normalizeCode(`${base}_${suffix}`) || `IMPORT_${suffix}`;
+        }
+        existingCodes.add(code);
+
+        const name = String(rawRoom.name || 'Importata').trim().slice(0, 80) || 'Importata';
+        const rawDate = String(rawRoom.eventDate || '').trim();
+        const eventDate = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
+
+        return {
+          room: {
+            id: uid(),
+            code,
+            name,
+            subtitle: String(rawRoom.subtitle || '').trim().slice(0, 160),
+            eventDate,
+            venue: String(rawRoom.venue || '').trim().slice(0, 120),
+            djNotes: String(rawRoom.djNotes || '').trim().slice(0, 240),
+            tracks,
+            updatedAt: new Date().toISOString(),
+            syncedAt: null,
+            dirty: true
+          },
+          droppedTracks
+        };
       }
 
       function showToast(text, actionLabel = null, onAction = null, ms = 4800) {
@@ -1206,27 +1339,78 @@
       }
       function loadState() {
         let loaded = false;
+        let repairedAny = false;
+
         for (const k of [STORAGE_KEY, 'yt_automix_v3', 'yt_automix_80s_v2']) {
           try {
-            const raw = localStorage.getItem(k); if (!raw) continue;
-            const p = JSON.parse(raw);
-            if (Array.isArray(p.rooms) && p.rooms.length) {
-              state.rooms = p.rooms.map(r => ({
-                id: r.id || uid(), code: normalizeCode(r.code) || 'STANZA',
-                name: String(r.name || 'Stanza'), subtitle: String(r.subtitle || ''),
-                eventDate: String(r.eventDate || ''), venue: String(r.venue || ''), djNotes: String(r.djNotes || ''),
-                updatedAt: r.updatedAt || new Date().toISOString(), syncedAt: r.syncedAt || null, dirty: Boolean(r.dirty),
+            const raw = localStorage.getItem(k);
+            if (!raw) continue;
+            const p = validateStoragePayload(JSON.parse(raw));
+            if (!p) {
+              repairedAny = true;
+              diag('WARN', `Payload non valido in ${k}, provo chiave successiva`);
+              continue;
+            }
+
+            const validRooms = p.rooms
+              .filter(r => r && typeof r === 'object')
+              .map(r => ({
+                id: (typeof r.id === 'string' && r.id.trim()) ? r.id.trim() : uid(),
+                code: normalizeCode(r.code) || 'STANZA',
+                name: String(r.name || 'Stanza').slice(0, 80),
+                subtitle: String(r.subtitle || '').slice(0, 160),
+                eventDate: String(r.eventDate || '').slice(0, 20),
+                venue: String(r.venue || '').slice(0, 120),
+                djNotes: String(r.djNotes || '').slice(0, 240),
+                updatedAt: r.updatedAt || new Date().toISOString(),
+                syncedAt: r.syncedAt || null,
+                dirty: Boolean(r.dirty),
                 tracks: Array.isArray(r.tracks) ? r.tracks.map(normalizeTrack).filter(Boolean) : []
               }));
-              if (p.settings) state.settings = { ...state.settings, ...p.settings };
-              if (Array.isArray(p.playedLog)) state.playedLog = p.playedLog.slice(0, 200);
-              state.activeRoomId = state.rooms.some(r => r.id === p.activeRoomId) ? p.activeRoomId : state.rooms[0].id;
-              loaded = true; break;
+
+            if (!validRooms.length) {
+              repairedAny = true;
+              continue;
             }
-          } catch (_) {}
+
+            const { settings, repaired } = sanitizeSettings(p.settings);
+            state.rooms = validRooms;
+            state.settings = settings;
+            repairedAny = repairedAny || repaired || (k !== STORAGE_KEY);
+
+            if (Array.isArray(p.playedLog)) {
+              state.playedLog = p.playedLog
+                .filter(e => e && typeof e === 'object' && typeof e.title === 'string')
+                .slice(0, 200);
+            }
+
+            if (state.rooms.some(r => r.id === p.activeRoomId)) {
+              state.activeRoomId = p.activeRoomId;
+            } else {
+              state.activeRoomId = state.rooms[0].id;
+              repairedAny = true;
+            }
+
+            loaded = true;
+            break;
+          } catch (err) {
+            repairedAny = true;
+            diag('WARN', `Lettura corrotta su ${k}`, { err: err.message });
+          }
         }
-        if (!loaded) { const d = createDefaultRoom(); state.rooms = [d]; state.activeRoomId = d.id; }
+
+        if (!loaded) {
+          const d = createDefaultRoom();
+          state.rooms = [d];
+          state.activeRoomId = d.id;
+          state.settings = { ...DEFAULT_SETTINGS };
+          repairedAny = true;
+        }
+
         saveState();
+        if (repairedAny) {
+          diag('WARN', 'localStorage verificato e sanificato al boot');
+        }
       }
 
       function recordPlayedTrack(deck, track) {
@@ -1328,14 +1512,13 @@
          ===================================================================== */
       function syncDeckRoles() {
         const act = state.activeDeck;
-        const nxt = other(act);
         $('deckCardA').classList.toggle('is-on-air', act === 'A');
         $('deckCardB').classList.toggle('is-on-air', act === 'B');
         $('roleA').textContent = act === 'A' ? 'ON AIR' : 'NEXT';
         $('roleA').className = 'badge ' + (act === 'A' ? 'badge-ok' : 'badge-a');
         $('roleB').textContent = act === 'B' ? 'ON AIR' : 'NEXT';
         $('roleB').className = 'badge ' + (act === 'B' ? 'badge-ok' : 'badge-b');
-        const activeTrack = findTrack(state.deckTrackUid[nxt] && act === 'A' ? state.deckTrackUid.A : state.deckTrackUid[act]);
+        const activeTrack = findTrack(state.deckTrackUid[act]);
         const bpm = parseBpmNum(activeTrack);
         $('activeBpmBadge').textContent = bpm ? `${bpm} BPM` : '— BPM';
       }
@@ -1785,6 +1968,10 @@
         const isIncomingTransition = Boolean(state.transition && state.transition.to === deck);
         const isInactiveCue = deck !== state.activeDeck && !isIncomingTransition;
 
+        if (track && !track.fallbackId && AUTO_FALLBACK_IDS[track.videoId]) {
+          track.fallbackId = getValidYtId(AUTO_FALLBACK_IDS[track.videoId]) || '';
+        }
+
         if (track && track.fallbackId && !track.fallbackTried) {
           track.fallbackTried = true;
           showToast(`Deck ${deck}: ${msg}. Provo fallback...`);
@@ -1794,7 +1981,9 @@
         }
         if (track) { track.error = msg; track.errorCode = code; }
         syncTurntableState(deck, 'error'); updateDeckMeta(deck, track);
-        $('btnResetErrors').classList.remove('hidden'); updateRowClasses();
+        $('btnResetErrors').classList.remove('hidden');
+        $('btnAutoFixBlocked')?.classList.remove('hidden');
+        renderPlaylist();
 
         if (isInactiveCue) {
           const next = pickNext(track?.uid || null);
@@ -1952,6 +2141,19 @@
           info.appendChild(tb); info.appendChild(sub); main.appendChild(num); main.appendChild(info);
 
           const acts = document.createElement('div'); acts.className = 'track-actions';
+          if (t.error) {
+            const altLink = document.createElement('a');
+            const qAlt = encodeURIComponent(`${t.artist ? t.artist + ' ' : ''}${t.title} audio`);
+            altLink.href = `https://www.youtube.com/results?search_query=${qAlt}`;
+            altLink.target = '_blank';
+            altLink.rel = 'noopener noreferrer';
+            altLink.draggable = false;
+            altLink.className = 'btn btn-sm btn-warn';
+            altLink.textContent = 'Cerca alt. YT';
+            altLink.title = 'Cerca una versione alternativa (Audio/Remastered) su YouTube';
+            ['click', 'pointerdown', 'dragstart'].forEach(ev => altLink.addEventListener(ev, e => e.stopPropagation()));
+            acts.appendChild(altLink);
+          }
           const ytm = createYtMusicLink(t); if (ytm) acts.appendChild(ytm);
           const mk = (txt, act, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.className = `btn btn-sm ${cls}`.trim(); b.dataset.action = act; b.textContent = txt; return b; };
           acts.appendChild(mk('A', 'cueA', 'btn-a'));
@@ -2104,6 +2306,21 @@
           if (!next) state.apiRetries = 0;
           setNoApiMode(next, next ? 'manuale' : '');
           if (!next) initYouTubeApi(true);
+        };
+        $('btnResetSettings').onclick = () => {
+          const wasNoApi = Boolean(state.settings.noApiMode);
+          cancelTransition();
+          state.mixHold = false;
+          state.extraTriggerOffset = { A: 0, B: 0 };
+          state.settings = { ...DEFAULT_SETTINGS };
+          saveState();
+          syncSettingsUi();
+          applyVolumes(true);
+          if (wasNoApi) {
+            state.apiRetries = 0;
+            initYouTubeApi(true);
+          }
+          showToast('Impostazioni ripristinate ai valori predefiniti.');
         };
         $('btnRetryYt').onclick = () => {
           hideAlert();
@@ -2261,9 +2478,35 @@
         };
 
         $('searchInput').oninput = (e) => { state.searchQuery = e.target.value; renderPlaylist(); };
+        $('btnAutoFixBlocked').onclick = () => {
+          const room = activeRoom();
+          if (!room) return;
+          let fixed = 0;
+          room.tracks.forEach(t => {
+            if (!t.error) return;
+            const candidate = getValidYtId(t.fallbackId) || getValidYtId(AUTO_FALLBACK_IDS[t.videoId]);
+            if (candidate && candidate !== t.videoId) {
+              t.videoId = candidate;
+              t.error = null;
+              t.errorCode = null;
+              t.fallbackTried = false;
+              fixed++;
+            }
+          });
+          if (fixed > 0) {
+            markRoomDirty(room);
+            saveState();
+            renderAll();
+            showToast(`Sostituiti ${fixed} brani con ID alternativo.`);
+          } else {
+            showToast('Nessun fallback automatico disponibile: usa "Cerca alt. YT" e Mod.');
+          }
+        };
         $('btnResetErrors').onclick = () => {
           state.consecutiveErrors = 0; activeTracks().forEach(t => { t.error = null; t.errorCode = null; t.fallbackTried = false; });
-          $('btnResetErrors').classList.add('hidden'); hideAlert(); renderPlaylist();
+          $('btnResetErrors').classList.add('hidden');
+          $('btnAutoFixBlocked')?.classList.add('hidden');
+          hideAlert(); renderPlaylist();
         };
 
         const pl = $('playlistList');
@@ -2325,6 +2568,7 @@
           t.artist = $('edArtist').value.trim(); t.title = $('edTitle').value.trim() || t.title;
           t.videoId = vid; t.fallbackId = getValidYtId($('edFallbackId').value) || ''; t.musicId = getValidYtId($('edMusicId').value) || '';
           t.bpm = $('edBpm').value.trim(); t.startSec = nextStart; t.endSec = nextEnd; t.notes = $('edNotes').value.trim();
+          t.error = null; t.errorCode = null; t.fallbackTried = false;
           ['A', 'B'].forEach(d => { if (state.deckTrackUid[d] === t.uid) updateDeckMeta(d, t); });
           markRoomDirty(); saveState(); renderAll(); $('trackModal').classList.add('hidden'); showToast('Brano salvato.');
         };
@@ -2538,25 +2782,69 @@
         $('btnImportJsonQuick').onclick = () => $('importJsonFile').click();
         $('importJsonFile').onchange = (e) => {
           const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+          if (f.size > MAX_TXT_BYTES) { showToast('File JSON troppo grande (max 2 MB).'); return; }
           const rd = new FileReader();
           rd.onerror = () => showToast('Errore di lettura JSON.');
           rd.onload = () => {
             try {
-              const p = JSON.parse(String(rd.result || ''));
-              const arr = Array.isArray(p.rooms) ? p.rooms : (p.room ? [p.room] : [p]);
+              const p = JSON.parse(String(rd.result || '').replace(/^\uFEFF/, ''));
+              if (!p || typeof p !== 'object' || Array.isArray(p)) {
+                showToast('JSON non valido: atteso un oggetto.');
+                return;
+              }
+              const rawRooms = Array.isArray(p.rooms)
+                ? p.rooms
+                : (p.room && typeof p.room === 'object' ? [p.room] : []);
+              if (!rawRooms.length) {
+                showToast('Nessuna stanza valida trovata nel JSON.');
+                return;
+              }
+
+              const existingCodes = new Set(state.rooms.map(r => normalizeCode(r.code)).filter(Boolean));
               let lastAdded = null;
-              arr.forEach(rm => {
-                if (!rm || typeof rm !== 'object') return;
-                const nr = {
-                  id: uid(), code: normalizeCode(rm.code) || 'IMPORT', name: String(rm.name || 'Importata'),
-                  subtitle: String(rm.subtitle || ''), eventDate: String(rm.eventDate || ''), venue: String(rm.venue || ''), djNotes: String(rm.djNotes || ''),
-                  tracks: (Array.isArray(rm.tracks) ? rm.tracks : []).map(normalizeTrack).filter(Boolean),
-                  updatedAt: new Date().toISOString(), syncedAt: null, dirty: false
-                };
-                state.rooms.push(nr); lastAdded = nr;
+              let addedRooms = 0;
+              let droppedTracksTotal = 0;
+
+              rawRooms.forEach((rm) => {
+                const res = sanitizeImportedRoom(rm, existingCodes);
+                if (!res) return;
+                state.rooms.push(res.room);
+                lastAdded = res.room;
+                addedRooms++;
+                droppedTracksTotal += res.droppedTracks;
               });
-              if (lastAdded) { switchRoom(lastAdded); showToast('JSON importato.'); } else showToast('Nessuna stanza valida nel JSON.');
-            } catch (_) { showToast('JSON non valido.'); }
+
+              if (!addedRooms || !lastAdded) {
+                showToast('Nessuna stanza importabile nel JSON.');
+                return;
+              }
+
+              let settingsApplied = false;
+              if (p.settings && typeof p.settings === 'object' && !Array.isArray(p.settings)) {
+                const { settings } = sanitizeSettings(p.settings);
+                state.settings = {
+                  ...settings,
+                  searchEndpoint: state.settings.searchEndpoint || DEFAULT_SETTINGS.searchEndpoint,
+                  roomsEndpoint: state.settings.roomsEndpoint || DEFAULT_SETTINGS.roomsEndpoint
+                };
+                settingsApplied = true;
+              }
+
+              saveState();
+              switchRoom(lastAdded);
+              syncSettingsUi();
+              applyVolumes(true);
+
+              const notes = [];
+              if (droppedTracksTotal > 0) notes.push(`${droppedTracksTotal} brani invalidi scartati`);
+              if (settingsApplied) notes.push('impostazioni sanificate');
+              const suffix = notes.length ? ` (${notes.join(', ')})` : '';
+              showToast(`Importate ${addedRooms} stanze${suffix}.`);
+              diag('INFO', 'Import JSON verificato', { addedRooms, droppedTracksTotal, settingsApplied });
+            } catch (err) {
+              diag('WARN', 'Import JSON fallito', { err: err.message });
+              showToast('JSON non valido o corrotto.');
+            }
           };
           rd.readAsText(f, 'UTF-8');
         };
@@ -2578,7 +2866,7 @@
         if (!IS_HTTP) $('fileBanner').classList.remove('hidden');
         if (IS_IOS) $('iosNotice').classList.remove('hidden');
         $('sessionPinInput').value = sessionStorage.getItem(PIN_KEY) || '';
-        diag('INFO', 'Boot v4.4.0', { href: location.href, origin: location.origin, online: navigator.onLine });
+        diag('INFO', 'Boot v4.4.3', { href: location.href, origin: location.origin, online: navigator.onLine });
         loadState();
         renderAll();
         bindEvents();
