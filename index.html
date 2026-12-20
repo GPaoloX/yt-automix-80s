@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <title>YT AutoMix 80s v4.4.3 — Picture-Disc Dual Deck, Stanze &amp; Stampa A4</title>
+  <title>YT AutoMix 80s v4.4.4 — Picture-Disc Dual Deck, Stanze &amp; Stampa A4</title>
   <style>
     /* =====================================================================
        1. DESIGN TOKENS & PALETTE CONSOLE DJ (WCAG AA)
@@ -414,6 +414,8 @@
     .track-row.is-playing-b { background: rgba(255,46,166,0.09); border-left-color: var(--deck-b); }
     .track-row.is-next { border-left-color: var(--ok); }
     .track-row.is-error { background: rgba(248,113,113,0.08); border-left-color: var(--err); }
+    .track-row.is-skipped { opacity: 0.52; border-left-color: var(--border-strong); }
+    .track-row.is-skipped .track-title-btn { text-decoration: line-through; color: var(--text-muted); }
     .track-row.drag-over { border-top: 2px solid var(--deck-a); }
     .track-main { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 220px; }
     .track-num { width: 24px; text-align: right; font-family: var(--mono); font-size: 0.74rem; color: var(--text-muted); flex-shrink: 0; }
@@ -471,6 +473,10 @@
     .form-field { display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; color: var(--text-muted); }
     .form-field.full { grid-column: 1 / -1; }
     .form-field input, .form-field select, .form-field textarea { color: var(--text); }
+    .checkbox-row {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 0.84rem; color: var(--text); cursor: pointer;
+    }
     .server-rooms-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
     .server-room-row {
       display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
@@ -539,7 +545,7 @@
         <div class="brand">
           <div class="brand-icon" aria-hidden="true">DJ</div>
           <div>
-            <h1>YT AutoMix 80s <span style="color:var(--deck-a);">v4.4.3</span></h1>
+            <h1>YT AutoMix 80s <span style="color:var(--deck-a);">v4.4.4</span></h1>
             <p>Picture-Disc Dual Deck • Countdown &amp; Hold • Talkover • Cronologia • Stampa A4</p>
           </div>
         </div>
@@ -758,6 +764,7 @@
           <div class="toolbar-group">
             <a id="btnOpenYtQueue" class="btn btn-sm btn-primary" target="_blank" rel="noopener noreferrer">Apri coda su YouTube</a>
             <div id="extraQueueChunks" class="toolbar-group"></div>
+            <button type="button" id="btnFilterActiveOnly" class="btn btn-sm">Mostra solo in lista</button>
             <button type="button" id="btnBpmMatch" class="btn btn-sm">BPM ±15</button>
             <button type="button" id="btnSortBpm" class="btn btn-sm">Ordina BPM</button>
             <input type="search" id="searchInput" placeholder="Filtra titolo, artista, BPM..." aria-label="Filtra scaletta" />
@@ -899,6 +906,12 @@
           </div>
         </div>
         <div class="form-field full"><label for="edNotes">Note DJ</label><input type="text" id="edNotes" /></div>
+        <div class="form-field full">
+          <label class="checkbox-row">
+            <input type="checkbox" id="edSkipped" />
+            <span>Salta questo brano (escludi da Auto-Next, coda YouTube e durata netta)</span>
+          </label>
+        </div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
         <button type="button" class="btn" data-close-modal="trackModal">Annulla</button>
@@ -1005,9 +1018,7 @@
         153: 'Referrer non valido (serve http/https).'
       };
 
-      const AUTO_FALLBACK_IDS = {
-        // Mappa opzionale: "ID_BLOCCATO": "ID_ALTERNATIVO_11_CARATTERI"
-      };
+      const AUTO_FALLBACK_IDS = {};
 
       const $ = (id) => document.getElementById(id);
 
@@ -1020,6 +1031,7 @@
         printScope: 'active',
         includePrintHistory: true,
         bpmMatchActive: false,
+        hideSkippedActive: false,
         mixHold: false,
         extraTriggerOffset: { A: 0, B: 0 },
         lastLoggedDeckTrack: { A: null, B: null },
@@ -1141,6 +1153,7 @@
           endSec: rawEnd,
           bpm: String(t.bpm || '').trim(),
           notes: String(t.notes || '').trim(),
+          skipped: Boolean(t.skipped),
           error: null, errorCode: null, fallbackTried: false
         };
       }
@@ -1161,14 +1174,16 @@
 
       function calcNetDuration(room) {
         if (!room || !room.tracks.length) return 0;
+        const activeList = room.tracks.filter(t => !t.skipped);
+        if (!activeList.length) return 0;
         let tot = 0;
-        room.tracks.forEach((t, i) => {
+        activeList.forEach((t, i) => {
           const base = t.durationSec > 0 ? t.durationSec : 210;
           const s = t.startSec !== null ? t.startSec : state.settings.introTrim;
           const e = (t.endSec !== null && t.endSec > 0) ? Math.min(t.endSec, base) : Math.max(s, base - state.settings.outroTrim);
           const span = Math.max(0, e - s);
           tot += span;
-          if (i < room.tracks.length - 1) tot = Math.max(0, tot - Math.min(span, state.settings.crossfadeSec));
+          if (i < activeList.length - 1) tot = Math.max(0, tot - Math.min(span, state.settings.crossfadeSec));
         });
         return Math.round(tot);
       }
@@ -1243,15 +1258,9 @@
         let droppedTracks = 0;
 
         rawTracks.forEach((tr) => {
-          if (!tr || typeof tr !== 'object') {
-            droppedTracks++;
-            return;
-          }
+          if (!tr || typeof tr !== 'object') { droppedTracks++; return; }
           const norm = normalizeTrack(tr);
-          if (!norm) {
-            droppedTracks++;
-            return;
-          }
+          if (!norm) { droppedTracks++; return; }
           if (seenUids.has(norm.uid)) norm.uid = uid();
           seenUids.add(norm.uid);
           tracks.push(norm);
@@ -1331,7 +1340,8 @@
               tracks: r.tracks.map(t => ({
                 uid: t.uid, artist: t.artist, title: t.title, videoId: t.videoId,
                 fallbackId: t.fallbackId, musicId: t.musicId, durationSec: t.durationSec,
-                startSec: t.startSec, endSec: t.endSec, bpm: t.bpm, notes: t.notes
+                startSec: t.startSec, endSec: t.endSec, bpm: t.bpm, notes: t.notes,
+                skipped: Boolean(t.skipped)
               }))
             }))
           }));
@@ -1346,11 +1356,7 @@
             const raw = localStorage.getItem(k);
             if (!raw) continue;
             const p = validateStoragePayload(JSON.parse(raw));
-            if (!p) {
-              repairedAny = true;
-              diag('WARN', `Payload non valido in ${k}, provo chiave successiva`);
-              continue;
-            }
+            if (!p) { repairedAny = true; diag('WARN', `Payload non valido in ${k}`); continue; }
 
             const validRooms = p.rooms
               .filter(r => r && typeof r === 'object')
@@ -1368,10 +1374,7 @@
                 tracks: Array.isArray(r.tracks) ? r.tracks.map(normalizeTrack).filter(Boolean) : []
               }));
 
-            if (!validRooms.length) {
-              repairedAny = true;
-              continue;
-            }
+            if (!validRooms.length) { repairedAny = true; continue; }
 
             const { settings, repaired } = sanitizeSettings(p.settings);
             state.rooms = validRooms;
@@ -1379,18 +1382,9 @@
             repairedAny = repairedAny || repaired || (k !== STORAGE_KEY);
 
             if (Array.isArray(p.playedLog)) {
-              state.playedLog = p.playedLog
-                .filter(e => e && typeof e === 'object' && typeof e.title === 'string')
-                .slice(0, 200);
+              state.playedLog = p.playedLog.filter(e => e && typeof e === 'object' && typeof e.title === 'string').slice(0, 200);
             }
-
-            if (state.rooms.some(r => r.id === p.activeRoomId)) {
-              state.activeRoomId = p.activeRoomId;
-            } else {
-              state.activeRoomId = state.rooms[0].id;
-              repairedAny = true;
-            }
-
+            state.activeRoomId = state.rooms.some(r => r.id === p.activeRoomId) ? p.activeRoomId : state.rooms[0].id;
             loaded = true;
             break;
           } catch (err) {
@@ -1406,11 +1400,8 @@
           state.settings = { ...DEFAULT_SETTINGS };
           repairedAny = true;
         }
-
         saveState();
-        if (repairedAny) {
-          diag('WARN', 'localStorage verificato e sanificato al boot');
-        }
+        if (repairedAny) diag('WARN', 'localStorage verificato e sanificato al boot');
       }
 
       function recordPlayedTrack(deck, track) {
@@ -1443,6 +1434,7 @@
         const uniqueIds = [];
         const seen = new Set();
         tracks.forEach(t => {
+          if (t.skipped) return;
           const id = getValidYtId(t.videoId);
           if (id && !seen.has(id)) { seen.add(id); uniqueIds.push(id); }
         });
@@ -1545,32 +1537,26 @@
         wrap.textContent = '';
         const box = document.createElement('div');
         box.className = 'no-api-placeholder';
-
         const st = document.createElement('strong');
         st.textContent = track ? displayTrack(track) : `Deck ${deck} — No-API`;
         box.appendChild(st);
-
         const sub = document.createElement('span');
         sub.textContent = track ? `ID: ${track.videoId}` : 'Embed disattivato';
         box.appendChild(sub);
-
         if (track) {
           const links = document.createElement('div');
           links.className = 'no-api-links';
-
           const ytLink = document.createElement('a');
           ytLink.href = `https://www.youtube.com/watch?v=${track.videoId}`;
           ytLink.target = '_blank'; ytLink.rel = 'noopener noreferrer';
           ytLink.className = 'btn btn-sm btn-primary'; ytLink.textContent = 'YouTube';
           links.appendChild(ytLink);
-
           const ytmId = getValidYtId(track.musicId) || track.videoId;
           const ytmLink = document.createElement('a');
           ytmLink.href = `https://music.youtube.com/watch?v=${ytmId}`;
           ytmLink.target = '_blank'; ytmLink.rel = 'noopener noreferrer';
           ytmLink.className = 'btn-ytm'; ytmLink.textContent = 'YT Music';
           links.appendChild(ytmLink);
-
           box.appendChild(links);
         }
         wrap.appendChild(box);
@@ -1598,7 +1584,6 @@
         clearTimeout(state.apiTimeoutId);
         state.apiLoading = false;
         $('btnToggleNoApi')?.classList.toggle('is-active', state.settings.noApiMode);
-
         if (state.settings.noApiMode) {
           cancelTransition();
           state.mixActive = false;
@@ -1620,53 +1605,28 @@
 
       function initYouTubeApi(isRetry = false) {
         clearTimeout(state.apiTimeoutId);
-        if (state.settings.noApiMode && !isRetry) {
-          setNoApiMode(true, 'impostazione salvata');
-          return;
-        }
-        if (isRetry) {
-          state.apiRetries += 1;
-          state.apiLoaded = false;
-          destroyPlayers();
-        }
+        if (state.settings.noApiMode && !isRetry) { setNoApiMode(true, 'impostazione salvata'); return; }
+        if (isRetry) { state.apiRetries += 1; state.apiLoaded = false; destroyPlayers(); }
         state.apiStartMs = performance.now();
-
-        if (window.YT && typeof window.YT.Player === 'function') {
-          diag('OK', 'YT.Player già presente, avvio diretto');
-          onApiReady();
-          return;
-        }
-
+        if (window.YT && typeof window.YT.Player === 'function') { diag('OK', 'YT.Player già presente'); onApiReady(); return; }
         state.apiLoading = true;
         window.onYouTubeIframeAPIReady = onApiReady;
-
         document.querySelectorAll('script[data-yt-iframe-api="1"]').forEach(s => s.remove());
         const s = document.createElement('script');
         s.src = 'https://www.youtube.com/iframe_api';
-        s.async = true;
-        s.dataset.ytIframeApi = '1';
+        s.async = true; s.dataset.ytIframeApi = '1';
         s.onload = () => diag('OK', `iframe_api onload in ${Math.round(performance.now() - state.apiStartMs)}ms`);
         s.onerror = () => {
-          clearTimeout(state.apiTimeoutId);
-          state.apiLoading = false;
+          clearTimeout(state.apiTimeoutId); state.apiLoading = false;
           const elapsedMs = Math.round(performance.now() - state.apiStartMs);
-          diag('ERR', 'iframe_api onerror', { elapsedMs, origin: location.origin, online: navigator.onLine });
-          if (elapsedMs < 250 || state.apiRetries >= 1) {
-            setNoApiMode(true, `blocco rapido ${elapsedMs}ms`);
-            return;
-          }
-          showAlert(`Errore caricamento YouTube IFrame API (${elapsedMs}ms). Stanze e stampa A4 restano attive.`, true);
+          diag('ERR', 'iframe_api onerror', { elapsedMs });
+          if (elapsedMs < 250 || state.apiRetries >= 1) { setNoApiMode(true, `blocco rapido ${elapsedMs}ms`); return; }
+          showAlert(`Errore caricamento YouTube IFrame API (${elapsedMs}ms).`, true);
         };
         document.head.appendChild(s);
-
         const timeoutMs = Math.min(10000 + state.apiRetries * 4000, 22000);
-        diag('INFO', 'Richiesta iframe_api', { timeoutMs, retry: state.apiRetries, origin: location.origin });
         state.apiTimeoutId = setTimeout(() => {
-          if (!state.apiLoaded) {
-            state.apiLoading = false;
-            diag('WARN', `Timeout ${timeoutMs}ms su iframe_api`);
-            showAlert(`Timeout connessione YouTube IFrame API (${Math.round(timeoutMs / 1000)}s).`, true);
-          }
+          if (!state.apiLoaded) { state.apiLoading = false; showAlert(`Timeout connessione YouTube IFrame API (${Math.round(timeoutMs / 1000)}s).`, true); }
         }, timeoutMs);
       }
 
@@ -1674,11 +1634,7 @@
         if (state.apiLoaded && state.ready.A && state.ready.B) return;
         state.settings.noApiMode = false;
         $('btnToggleNoApi')?.classList.remove('is-active');
-        state.apiLoaded = true;
-        state.apiLoading = false;
-        clearTimeout(state.apiTimeoutId);
-        hideAlert();
-        diag('OK', `onYouTubeIframeAPIReady in ${Math.round(performance.now() - state.apiStartMs)}ms`);
+        state.apiLoaded = true; state.apiLoading = false; clearTimeout(state.apiTimeoutId); hideAlert();
         if (!state.players.A) createPlayer('A', 'playerA');
         if (!state.players.B) createPlayer('B', 'playerB');
       }
@@ -1690,9 +1646,7 @@
           width: '100%', height: '100%', host: 'https://www.youtube.com', playerVars: pv,
           events: {
             onReady: () => {
-              state.ready[deck] = true;
-              applyVolumes(true);
-              diag('OK', `Deck ${deck} onReady`);
+              state.ready[deck] = true; applyVolumes(true);
               const tr = activeTracks();
               if (deck === 'A' && tr[0]) cueTrack('A', tr[0]);
               if (deck === 'B' && tr[1]) { cueTrack('B', tr[1]); state.nextTrackUid = tr[1].uid; }
@@ -1708,8 +1662,7 @@
           $(`title${deck}`).textContent = 'Nessun brano caricato'; $(`meta${deck}`).textContent = '—';
           $(`num${deck}`).textContent = '—'; $(`fb${deck}`).classList.add('hidden'); $(`err${deck}`).classList.add('hidden');
           if (state.settings.noApiMode) renderNoApiPlaceholder(deck, null);
-          syncDeckRoles();
-          return;
+          syncDeckRoles(); return;
         }
         const idx = findTrackIdx(track.uid);
         $(`title${deck}`).textContent = displayTrack(track);
@@ -1771,9 +1724,8 @@
         state.deckUsingFallback[deck] = useFb && Boolean(track.fallbackId);
         const vid = state.deckUsingFallback[deck] ? track.fallbackId : track.videoId;
         updateDeckMeta(deck, track);
-        if (state.settings.noApiMode) {
-          syncTurntableState(deck, 'no-api');
-        } else if (state.ready[deck] && state.players[deck]) {
+        if (state.settings.noApiMode) syncTurntableState(deck, 'no-api');
+        else if (state.ready[deck] && state.players[deck]) {
           try { state.players[deck].cueVideoById({ videoId: vid, startSeconds: effStart(track) }); syncTurntableState(deck, 'cued'); } catch (_) {}
         }
         updateRowClasses();
@@ -1799,27 +1751,29 @@
 
       function switchRoom(room) {
         if (!room || room.id === state.activeRoomId) return;
-        state.activeRoomId = room.id;
-        saveState();
-        renderAll();
+        state.activeRoomId = room.id; saveState(); renderAll();
         const isPlaying = state.deckState[state.activeDeck] === 'playing';
         if (isPlaying) {
           const targetDeck = other(state.activeDeck);
-          if (room.tracks[0]) { state.nextTrackUid = room.tracks[0].uid; cueTrack(targetDeck, room.tracks[0], false); }
+          const firstActive = room.tracks.find(t => !t.skipped) || room.tracks[0];
+          if (firstActive) { state.nextTrackUid = firstActive.uid; cueTrack(targetDeck, firstActive, false); }
           else { state.nextTrackUid = null; updateRowClasses(); }
         } else {
           cancelTransition();
           state.activeDeck = 'A'; state.crossfader = 0; $('crossfader').value = 0; applyVolumes(true);
           state.deckTrackUid.A = null; state.deckTrackUid.B = null;
-          state.nextTrackUid = room.tracks[1]?.uid || null;
-          if (room.tracks[0]) cueTrack('A', room.tracks[0], false); else { updateDeckMeta('A', null); syncTurntableState('A', state.settings.noApiMode ? 'no-api' : 'idle'); }
-          if (room.tracks[1]) cueTrack('B', room.tracks[1], false); else { updateDeckMeta('B', null); syncTurntableState('B', state.settings.noApiMode ? 'no-api' : 'idle'); }
+          const activeList = room.tracks.filter(t => !t.skipped);
+          const t0 = activeList[0] || room.tracks[0];
+          const t1 = activeList[1] || room.tracks[1];
+          state.nextTrackUid = t1?.uid || null;
+          if (t0) cueTrack('A', t0, false); else { updateDeckMeta('A', null); syncTurntableState('A', state.settings.noApiMode ? 'no-api' : 'idle'); }
+          if (t1) cueTrack('B', t1, false); else { updateDeckMeta('B', null); syncTurntableState('B', state.settings.noApiMode ? 'no-api' : 'idle'); }
           updateRowClasses();
         }
       }
 
       function pickNext(currentUid) {
-        const list = activeTracks().filter(t => !t.error);
+        const list = activeTracks().filter(t => !t.error && !t.skipped);
         if (!list.length) return null;
         if (state.settings.shuffle && list.length > 1) {
           const cand = list.filter(t => t.uid !== currentUid);
@@ -1830,7 +1784,7 @@
           const ni = idx + i;
           if (ni >= all.length && !state.settings.repeat) return null;
           const t = all[ni % all.length];
-          if (!t.error && t.uid !== currentUid) return t;
+          if (!t.error && !t.skipped && t.uid !== currentUid) return t;
         }
         return state.settings.repeat ? list[0] : null;
       }
@@ -1854,15 +1808,9 @@
           fromX: state.crossfader, toX: to === 'A' ? 0 : 1, gateTimer: null
         };
         setVolDedup(to, 0); playTrack(to, incoming, false);
-        if (state.settings.noApiMode) {
-          openGate(to);
-          return;
-        }
+        if (state.settings.noApiMode) { openGate(to); return; }
         state.transition.gateTimer = setTimeout(() => {
-          if (state.transition && state.transition.token === token && state.transition.phase === 'gating') {
-            diag('WARN', 'gateTimer scaduto, apro rampa crossfade', { to });
-            openGate(to);
-          }
+          if (state.transition && state.transition.token === token && state.transition.phase === 'gating') openGate(to);
         }, 4500);
       }
       function openGate(deck) {
@@ -1886,8 +1834,7 @@
         state.crossfader = to === 'A' ? 0 : 1; $('crossfader').value = state.crossfader;
         state.activeDeck = to;
         if (state.settings.autoUnmuteOnTransition) {
-          state.muted[to] = false;
-          $(`mute${to}`)?.classList.remove('is-active');
+          state.muted[to] = false; $(`mute${to}`)?.classList.remove('is-active');
           try { if (IS_IOS && state.players[to]?.unMute) state.players[to].unMute(); } catch (_) {}
         }
         applyVolumes(true);
@@ -1895,37 +1842,29 @@
         syncTurntableState(from, state.settings.noApiMode ? 'no-api' : 'paused');
         const next = pickNext(state.deckTrackUid[to]); state.nextTrackUid = next?.uid || null;
         if (next) cueTrack(from, next, false);
-        syncDeckRoles();
-        updateRowClasses();
+        syncDeckRoles(); updateRowClasses();
       }
 
       function triggerFadeOut(durationMs = 2400) {
-        cancelTransition();
-        state.mixActive = false;
-        $('btnStartPause').textContent = 'Avvia Mix';
+        cancelTransition(); state.mixActive = false; $('btnStartPause').textContent = 'Avvia Mix';
         const d = state.activeDeck;
         if (state.settings.noApiMode || !state.ready[d] || !state.players[d]) {
           try { state.players[d]?.pauseVideo(); } catch (_) {}
-          syncTurntableState(d, state.settings.noApiMode ? 'no-api' : 'paused');
-          return;
+          syncTurntableState(d, state.settings.noApiMode ? 'no-api' : 'paused'); return;
         }
         const startVol = state.settings.masterMuted ? 0 : state.settings.masterVol;
         const t0 = Date.now();
         state.fadeOutTimer = setInterval(() => {
           const p = Math.min(1, (Date.now() - t0) / durationMs);
           state.settings.masterVol = Math.round(startVol * (1 - p));
-          $('rngMaster').value = state.settings.masterVol;
-          $('valMaster').textContent = `${state.settings.masterVol}%`;
+          $('rngMaster').value = state.settings.masterVol; $('valMaster').textContent = `${state.settings.masterVol}%`;
           applyVolumes(true);
           if (p >= 1) {
             clearInterval(state.fadeOutTimer); state.fadeOutTimer = null;
             try { state.players[d]?.pauseVideo(); } catch (_) {}
             syncTurntableState(d, 'paused');
-            state.settings.masterVol = startVol;
-            $('rngMaster').value = startVol;
-            $('valMaster').textContent = `${startVol}%`;
-            saveState();
-            showToast('Fade Out completato.');
+            state.settings.masterVol = startVol; $('rngMaster').value = startVol; $('valMaster').textContent = `${startVol}%`;
+            saveState(); showToast('Fade Out completato.');
           }
         }, 80);
       }
@@ -1939,10 +1878,7 @@
             if (trNow.durationSec === 0) {
               try {
                 const liveDur = Math.round(Number(state.players[deck]?.getDuration()) || 0);
-                if (liveDur > 0) {
-                  trNow.durationSec = liveDur; saveState();
-                  $('netDurationBadge').textContent = `${fmtTime(calcNetDuration(activeRoom()))} netti`;
-                }
+                if (liveDur > 0) { trNow.durationSec = liveDur; saveState(); $('netDurationBadge').textContent = `${fmtTime(calcNetDuration(activeRoom()))} netti`; }
               } catch (_) {}
             }
           }
@@ -1951,8 +1887,7 @@
             const nxt = pickNext(state.deckTrackUid[deck]);
             if (nxt && state.deckTrackUid[other(deck)] !== nxt.uid) { state.nextTrackUid = nxt.uid; cueTrack(other(deck), nxt); }
           }
-          state.mixActive = true; $('btnStartPause').textContent = 'Pausa';
-          syncDeckRoles();
+          state.mixActive = true; $('btnStartPause').textContent = 'Pausa'; syncDeckRoles();
         } else if (st === YT.PlayerState.BUFFERING) syncTurntableState(deck, 'buffering');
         else if (st === YT.PlayerState.PAUSED) { if (state.deckState[deck] !== 'error') syncTurntableState(deck, 'paused'); }
         else if (st === YT.PlayerState.ENDED) {
@@ -1964,44 +1899,28 @@
       function handleDeckError(deck, code) {
         const track = findTrack(state.deckTrackUid[deck]);
         const msg = ERROR_MESSAGES[code] || `Errore YouTube (${code})`;
-        diag('ERR', `Deck ${deck} onError`, { code, videoId: track?.videoId });
         const isIncomingTransition = Boolean(state.transition && state.transition.to === deck);
         const isInactiveCue = deck !== state.activeDeck && !isIncomingTransition;
-
-        if (track && !track.fallbackId && AUTO_FALLBACK_IDS[track.videoId]) {
-          track.fallbackId = getValidYtId(AUTO_FALLBACK_IDS[track.videoId]) || '';
-        }
-
         if (track && track.fallbackId && !track.fallbackTried) {
           track.fallbackTried = true;
           showToast(`Deck ${deck}: ${msg}. Provo fallback...`);
-          if (isInactiveCue) cueTrack(deck, track, true);
-          else playTrack(deck, track, true);
+          if (isInactiveCue) cueTrack(deck, track, true); else playTrack(deck, track, true);
           return;
         }
         if (track) { track.error = msg; track.errorCode = code; }
         syncTurntableState(deck, 'error'); updateDeckMeta(deck, track);
-        $('btnResetErrors').classList.remove('hidden');
-        $('btnAutoFixBlocked')?.classList.remove('hidden');
-        renderPlaylist();
-
+        $('btnResetErrors').classList.remove('hidden'); $('btnAutoFixBlocked')?.classList.remove('hidden'); renderPlaylist();
         if (isInactiveCue) {
-          const next = pickNext(track?.uid || null);
-          state.nextTrackUid = next?.uid || null;
+          const next = pickNext(track?.uid || null); state.nextTrackUid = next?.uid || null;
           if (next) cueTrack(deck, next, false);
-          showToast(`Brano saltato su Deck ${deck} (${msg}).`);
-          return;
+          showToast(`Brano saltato su Deck ${deck} (${msg}).`); return;
         }
-
         state.consecutiveErrors += 1;
         if (state.consecutiveErrors >= 3) {
           cancelTransition(); state.mixActive = false; $('btnStartPause').textContent = 'Avvia Mix';
           showAlert('Circuit Breaker: 3 errori consecutivi. Mix messo in pausa.', false); return;
         }
-        if (state.settings.autoNext) {
-          const next = pickNext(track?.uid || null);
-          if (next) startTransition(next, 0.5);
-        }
+        if (state.settings.autoNext) { const next = pickNext(track?.uid || null); if (next) startTransition(next, 0.5); }
       }
 
       setInterval(() => {
@@ -2023,20 +1942,9 @@
             const timedTrigger = (fa > 0 ? Math.min(s + fa, normalTrigger) : normalTrigger) + (state.extraTriggerOffset[deck] || 0);
             const rem = Math.max(0, Math.ceil(timedTrigger - cur));
             countdownText = state.mixHold ? `HOLD (${fmtTime(rem)})` : `Mix: ${fmtTime(rem)}`;
-            if (
-              state.mixActive &&
-              state.settings.autoNext &&
-              !state.mixHold &&
-              !state.transition &&
-              state.deckState[deck] === 'playing'
-            ) {
+            if (state.mixActive && state.settings.autoNext && !state.mixHold && !state.transition && state.deckState[deck] === 'playing') {
               const isMidRollAdOrGlitch = Boolean(tr && tr.durationSec > 120 && dur < 50);
-              if (!isMidRollAdOrGlitch && cur >= timedTrigger) {
-                diag('INFO', `Crossfade automatico Deck ${deck} -> ${other(deck)}`, {
-                  cur: Math.round(cur), trigger: Math.round(timedTrigger), fadeAfterSec: fa, crossfadeSec: state.settings.crossfadeSec
-                });
-                startTransition();
-              }
+              if (!isMidRollAdOrGlitch && cur >= timedTrigger) startTransition();
             }
           }
         });
@@ -2051,13 +1959,11 @@
         const existing = state.rooms.find(r => r.code === code);
         if (existing) {
           if (existing.dirty && !confirm(`La stanza locale "${existing.name}" ha modifiche non salvate. Vuoi sovrascriverla con la versione del server?`)) return null;
-          existing.name = String(serverRoom.name || code);
-          existing.subtitle = String(serverRoom.subtitle || '');
-          existing.eventDate = String(serverRoom.eventDate || '');
-          existing.venue = String(serverRoom.venue || '');
-          existing.djNotes = String(serverRoom.djNotes || '');
-          existing.tracks = tracks; existing.syncedAt = new Date().toISOString();
-          existing.dirty = false; existing.updatedAt = serverRoom.updatedAt || new Date().toISOString();
+          existing.name = String(serverRoom.name || code); existing.subtitle = String(serverRoom.subtitle || '');
+          existing.eventDate = String(serverRoom.eventDate || ''); existing.venue = String(serverRoom.venue || '');
+          existing.djNotes = String(serverRoom.djNotes || ''); existing.tracks = tracks;
+          existing.syncedAt = new Date().toISOString(); existing.dirty = false;
+          existing.updatedAt = serverRoom.updatedAt || new Date().toISOString();
           return existing;
         }
         const nr = {
@@ -2065,15 +1971,13 @@
           eventDate: String(serverRoom.eventDate || ''), venue: String(serverRoom.venue || ''), djNotes: String(serverRoom.djNotes || ''),
           tracks, updatedAt: serverRoom.updatedAt || new Date().toISOString(), syncedAt: new Date().toISOString(), dirty: false
         };
-        state.rooms.push(nr);
-        return nr;
+        state.rooms.push(nr); return nr;
       }
 
       async function loadRoomFromUrlParam() {
         if (!IS_HTTP) return;
         const param = new URLSearchParams(location.search).get('stanza');
-        const code = normalizeCode(param);
-        if (!code) return;
+        const code = normalizeCode(param); if (!code) return;
         const local = state.rooms.find(r => r.code === code);
         if (local) { switchRoom(local); showToast(`Stanza "${local.name}" aperta dal link.`); return; }
         try {
@@ -2104,10 +2008,20 @@
       function renderPlaylist() {
         const room = activeRoom(); const list = $('playlistList'); list.textContent = '';
         $('activeRoomHeading').textContent = room ? room.name : 'Scaletta';
-        $('playlistCount').textContent = `${room ? room.tracks.length : 0} brani`;
+        const skippedCount = room ? room.tracks.filter(t => t.skipped).length : 0;
+        const activeCount = room ? room.tracks.length - skippedCount : 0;
+        $('playlistCount').textContent = skippedCount
+          ? `${activeCount}/${room.tracks.length} in lista`
+          : `${room ? room.tracks.length : 0} brani`;
         $('netDurationBadge').textContent = `${fmtTime(calcNetDuration(room))} netti`;
         updateYouTubeQueueLinks(room ? room.tracks : []);
         syncDeckRoles();
+
+        const filterBtn = $('btnFilterActiveOnly');
+        if (filterBtn) {
+          filterBtn.textContent = state.hideSkippedActive ? 'Mostra tutti' : 'Mostra solo in lista';
+          filterBtn.classList.toggle('is-active', Boolean(state.hideSkippedActive));
+        }
 
         if (!room || !room.tracks.length) {
           const e = document.createElement('div');
@@ -2119,10 +2033,15 @@
         const activeTrack = findTrack(state.deckTrackUid[state.activeDeck]);
         const refBpm = parseBpmNum(activeTrack);
         const frag = document.createDocumentFragment();
+        let shown = 0;
+
         room.tracks.forEach((t, idx) => {
+          if (state.hideSkippedActive && t.skipped) return;
           if (q && !t.title.toLowerCase().includes(q) && !t.artist.toLowerCase().includes(q) && !t.bpm.toLowerCase().includes(q)) return;
           const tBpm = parseBpmNum(t);
           if (state.bpmMatchActive && refBpm && (!tBpm || Math.abs(tBpm - refBpm) > 15)) return;
+          shown++;
+
           const row = document.createElement('div'); row.className = 'track-row'; row.dataset.uid = t.uid; row.draggable = true;
 
           const main = document.createElement('div'); main.className = 'track-main';
@@ -2131,6 +2050,7 @@
           const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'track-title-btn'; tb.dataset.action = 'play'; tb.textContent = displayTrack(t);
           const sub = document.createElement('div'); sub.className = 'track-sub';
           const idS = document.createElement('span'); idS.textContent = t.videoId; sub.appendChild(idS);
+          if (t.skipped) { const sk = document.createElement('span'); sk.style.color = 'var(--warn)'; sk.textContent = 'Saltato'; sub.appendChild(sk); }
           if (t.durationSec > 0) { const d = document.createElement('span'); d.textContent = fmtTime(t.durationSec); sub.appendChild(d); }
           if (t.bpm) { const b = document.createElement('span'); b.style.color = 'var(--deck-a)'; b.textContent = `${t.bpm} BPM`; sub.appendChild(b); }
           if (t.startSec !== null || t.endSec !== null) {
@@ -2145,17 +2065,25 @@
             const altLink = document.createElement('a');
             const qAlt = encodeURIComponent(`${t.artist ? t.artist + ' ' : ''}${t.title} audio`);
             altLink.href = `https://www.youtube.com/results?search_query=${qAlt}`;
-            altLink.target = '_blank';
-            altLink.rel = 'noopener noreferrer';
-            altLink.draggable = false;
-            altLink.className = 'btn btn-sm btn-warn';
-            altLink.textContent = 'Cerca alt. YT';
-            altLink.title = 'Cerca una versione alternativa (Audio/Remastered) su YouTube';
+            altLink.target = '_blank'; altLink.rel = 'noopener noreferrer'; altLink.draggable = false;
+            altLink.className = 'btn btn-sm btn-warn'; altLink.textContent = 'Cerca alt. YT';
             ['click', 'pointerdown', 'dragstart'].forEach(ev => altLink.addEventListener(ev, e => e.stopPropagation()));
             acts.appendChild(altLink);
           }
           const ytm = createYtMusicLink(t); if (ytm) acts.appendChild(ytm);
-          const mk = (txt, act, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.className = `btn btn-sm ${cls}`.trim(); b.dataset.action = act; b.textContent = txt; return b; };
+          const mk = (txt, act, cls = '', title = '') => {
+            const b = document.createElement('button'); b.type = 'button';
+            b.className = `btn btn-sm ${cls}`.trim(); b.dataset.action = act; b.textContent = txt;
+            if (title) b.title = title;
+            return b;
+          };
+          const skipBtn = mk(
+            t.skipped ? 'In lista' : 'Salta',
+            'toggleSkip',
+            t.skipped ? 'btn-warn' : '',
+            t.skipped ? 'Riattiva questo brano in scaletta' : 'Salta questo brano durante il mix'
+          );
+          acts.appendChild(skipBtn);
           acts.appendChild(mk('A', 'cueA', 'btn-a'));
           acts.appendChild(mk('B', 'cueB', 'btn-b'));
           acts.appendChild(mk('Mod.', 'edit'));
@@ -2165,6 +2093,14 @@
 
           row.appendChild(main); row.appendChild(acts); frag.appendChild(row);
         });
+
+        if (!shown) {
+          const empty = document.createElement('div');
+          empty.style.cssText = 'padding:18px;text-align:center;color:var(--text-muted);font-size:0.84rem;';
+          empty.textContent = 'Nessun brano corrisponde ai filtri attivi.';
+          list.appendChild(empty);
+          return;
+        }
         list.appendChild(frag); updateRowClasses();
       }
 
@@ -2172,8 +2108,7 @@
         const box = $('historyList'); box.textContent = '';
         $('historyCount').textContent = `${state.playedLog.length} suonati`;
         if (!state.playedLog.length) {
-          const e = document.createElement('div');
-          e.style.color = 'var(--text-muted)';
+          const e = document.createElement('div'); e.style.color = 'var(--text-muted)';
           e.textContent = 'Nessun brano ancora registrato in questa sessione.';
           box.appendChild(e); return;
         }
@@ -2182,8 +2117,7 @@
           const left = document.createElement('span');
           const timeStr = entry.ts ? new Date(entry.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '';
           left.textContent = `[${timeStr}] Deck ${entry.deck} • ${entry.title}`;
-          const right = document.createElement('span');
-          right.style.color = 'var(--text-muted)';
+          const right = document.createElement('span'); right.style.color = 'var(--text-muted)';
           right.textContent = `${entry.roomCode || ''}${entry.bpm ? ' • ' + entry.bpm + ' BPM' : ''}`;
           row.appendChild(left); row.appendChild(right); box.appendChild(row);
         });
@@ -2196,6 +2130,7 @@
           r.classList.toggle('is-playing-b', state.deckTrackUid.B === id);
           r.classList.toggle('is-next', state.nextTrackUid === id && state.deckTrackUid.A !== id && state.deckTrackUid.B !== id);
           r.classList.toggle('is-error', Boolean(t?.error));
+          r.classList.toggle('is-skipped', Boolean(t?.skipped));
         });
       }
 
@@ -2213,8 +2148,7 @@
 
         if (room.djNotes) {
           const n = document.createElement('p'); n.className = 'print-dj-notes';
-          n.textContent = `Note DJ: ${room.djNotes}`;
-          page.appendChild(n);
+          n.textContent = `Note DJ: ${room.djNotes}`; page.appendChild(n);
         }
 
         const tbl = document.createElement('table'); tbl.className = 'print-table';
@@ -2225,14 +2159,14 @@
         room.tracks.forEach((t, i) => {
           const tr = document.createElement('tr');
           const durTxt = t.durationSec > 0 ? fmtTime(t.durationSec) : '-';
-          [String(i + 1), displayTrack(t), durTxt, t.bpm || '-', t.notes || '-', t.videoId].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+          const label = t.skipped ? `[SALTATO] ${displayTrack(t)}` : displayTrack(t);
+          [String(i + 1), label, durTxt, t.bpm || '-', t.notes || '-', t.videoId].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
           tbody.appendChild(tr);
         });
         tbl.appendChild(tbody); page.appendChild(tbl);
 
         if (includeHistory && state.playedLog.length) {
-          const hTitle = document.createElement('p'); hTitle.className = 'print-dj-notes';
-          hTitle.style.marginTop = '12px';
+          const hTitle = document.createElement('p'); hTitle.className = 'print-dj-notes'; hTitle.style.marginTop = '12px';
           hTitle.textContent = `Cronologia serata (${state.playedLog.length} brani registrati): ${state.playedLog.slice(0, 25).map(e => e.title).join(' • ')}`;
           page.appendChild(hTitle);
         }
@@ -2249,8 +2183,7 @@
       }
       function downloadFile(content, filename, mime) {
         const url = URL.createObjectURL(new Blob([content], { type: mime }));
-        const a = document.createElement('a');
-        a.href = url; a.download = filename;
+        const a = document.createElement('a'); a.href = url; a.download = filename;
         document.body.appendChild(a); a.click(); document.body.removeChild(a);
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
@@ -2261,11 +2194,8 @@
         $('rngIntro').value = state.settings.introTrim; $('valIntro').textContent = `${state.settings.introTrim}s`;
         $('rngOutro').value = state.settings.outroTrim; $('valOutro').textContent = `${state.settings.outroTrim}s`;
         const fa = Number(state.settings.fadeAfterSec) || 0;
-        $('rngFadeAfter').value = fa;
-        $('valFadeAfter').textContent = fa > 0 ? `${fa}s` : 'Off';
-        document.querySelectorAll('[data-fade-after]').forEach(btn => {
-          btn.classList.toggle('is-active', Number(btn.dataset.fadeAfter) === fa);
-        });
+        $('rngFadeAfter').value = fa; $('valFadeAfter').textContent = fa > 0 ? `${fa}s` : 'Off';
+        document.querySelectorAll('[data-fade-after]').forEach(btn => btn.classList.toggle('is-active', Number(btn.dataset.fadeAfter) === fa));
         $('btnStartMuted').classList.toggle('is-active', Boolean(state.settings.startMuted));
         $('btnStartMuted').disabled = noApi;
         $('btnAutoUnmute').classList.toggle('is-active', Boolean(state.settings.autoUnmuteOnTransition));
@@ -2275,6 +2205,7 @@
         $('btnTalkover').disabled = noApi;
         $('btnHoldMix').classList.toggle('is-active', Boolean(state.mixHold));
         $('btnBpmMatch').classList.toggle('is-active', Boolean(state.bpmMatchActive));
+        $('btnFilterActiveOnly')?.classList.toggle('is-active', Boolean(state.hideSkippedActive));
         $('curveSelect').value = state.settings.curve;
         $('btnAutoNext').classList.toggle('is-active', state.settings.autoNext);
         $('btnRepeat').classList.toggle('is-active', state.settings.repeat);
@@ -2284,9 +2215,7 @@
       }
       function warnFadeAfterIfShort() {
         const fa = Number(state.settings.fadeAfterSec) || 0;
-        if (fa > 0 && fa <= state.settings.crossfadeSec + 5) {
-          showToast(`Attenzione: ${fa}s è molto vicino al crossfade (${state.settings.crossfadeSec}s).`);
-        }
+        if (fa > 0 && fa <= state.settings.crossfadeSec + 5) showToast(`Attenzione: ${fa}s è molto vicino al crossfade (${state.settings.crossfadeSec}s).`);
       }
       function renderAll() { renderRoomsBar(); renderPlaylist(); renderHistory(); syncSettingsUi(); applyVolumes(true); }
 
@@ -2309,57 +2238,28 @@
         };
         $('btnResetSettings').onclick = () => {
           const wasNoApi = Boolean(state.settings.noApiMode);
-          cancelTransition();
-          state.mixHold = false;
-          state.extraTriggerOffset = { A: 0, B: 0 };
-          state.settings = { ...DEFAULT_SETTINGS };
-          saveState();
-          syncSettingsUi();
-          applyVolumes(true);
-          if (wasNoApi) {
-            state.apiRetries = 0;
-            initYouTubeApi(true);
-          }
+          cancelTransition(); state.mixHold = false; state.extraTriggerOffset = { A: 0, B: 0 };
+          state.settings = { ...DEFAULT_SETTINGS }; saveState(); syncSettingsUi(); applyVolumes(true);
+          if (wasNoApi) { state.apiRetries = 0; initYouTubeApi(true); }
           showToast('Impostazioni ripristinate ai valori predefiniti.');
         };
-        $('btnRetryYt').onclick = () => {
-          hideAlert();
-          state.settings.noApiMode = false;
-          state.apiRetries = 0;
-          $('btnToggleNoApi')?.classList.remove('is-active');
-          initYouTubeApi(true);
-        };
+        $('btnRetryYt').onclick = () => { hideAlert(); state.settings.noApiMode = false; state.apiRetries = 0; $('btnToggleNoApi')?.classList.remove('is-active'); initYouTubeApi(true); };
         $('btnToggleDiag').onclick = () => $('diagDrawer').classList.toggle('hidden');
         $('btnToggleDiagBanner').onclick = () => $('diagDrawer').classList.remove('hidden');
         $('btnOpenYtQueue').addEventListener('click', (e) => { if ($('btnOpenYtQueue').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
 
         ['A', 'B'].forEach(d => {
-          $(`btnFit${d}`).onclick = () => {
-            const tt = $(`turntable${d}`);
-            const isFit = tt.classList.toggle('is-fit');
-            $(`btnFit${d}`).textContent = isFit ? 'Zoom' : 'Intero';
-          };
+          $(`btnFit${d}`).onclick = () => { const isFit = $(`turntable${d}`).classList.toggle('is-fit'); $(`btnFit${d}`).textContent = isFit ? 'Zoom' : 'Intero'; };
           $(`play${d}`).onclick = () => {
-            if (state.settings.noApiMode) {
-              const tr = findTrack(state.deckTrackUid[d]) || activeTracks()[0];
-              if (tr) window.open(`https://www.youtube.com/watch?v=${tr.videoId}`, '_blank', 'noopener,noreferrer');
-              return;
-            }
+            if (state.settings.noApiMode) { const tr = findTrack(state.deckTrackUid[d]) || activeTracks()[0]; if (tr) window.open(`https://www.youtube.com/watch?v=${tr.videoId}`, '_blank', 'noopener,noreferrer'); return; }
             const p = state.players[d]; if (!state.ready[d] || !p) return;
             try { if (p.getPlayerState() === YT.PlayerState.PLAYING) p.pauseVideo(); else p.playVideo(); } catch (_) {}
           };
           $(`back${d}`).onclick = () => { try { state.players[d]?.seekTo(Math.max(0, (state.players[d].getCurrentTime() || 0) - 10), true); } catch (_) {} };
           $(`fwd${d}`).onclick = () => { try { state.players[d]?.seekTo((state.players[d].getCurrentTime() || 0) + 10, true); } catch (_) {} };
           $(`mute${d}`).onclick = () => { state.muted[d] = !state.muted[d]; $(`mute${d}`).classList.toggle('is-active', state.muted[d]); applyVolumes(true); };
-
           const sk = $(`seek${d}`);
-          const commitSeek = () => {
-            state.draggingSeek[d] = false;
-            try {
-              const dur = Number(state.players[d]?.getDuration()) || 0;
-              if (dur > 0) state.players[d].seekTo((Number(sk.value) / 1000) * dur, true);
-            } catch (_) {}
-          };
+          const commitSeek = () => { state.draggingSeek[d] = false; try { const dur = Number(state.players[d]?.getDuration()) || 0; if (dur > 0) state.players[d].seekTo((Number(sk.value) / 1000) * dur, true); } catch (_) {} };
           sk.addEventListener('pointerdown', () => { state.draggingSeek[d] = true; });
           sk.addEventListener('pointercancel', () => { state.draggingSeek[d] = false; });
           sk.addEventListener('blur', () => { state.draggingSeek[d] = false; });
@@ -2377,51 +2277,26 @@
         });
 
         $('btnStartPause').onclick = () => {
-          if (state.settings.noApiMode) {
-            const tr = findTrack(state.deckTrackUid[state.activeDeck]) || activeTracks()[0];
-            if (tr) window.open(`https://www.youtube.com/watch?v=${tr.videoId}`, '_blank', 'noopener,noreferrer');
-            else showToast('Nessun brano nella stanza attiva.');
-            return;
-          }
+          if (state.settings.noApiMode) { const tr = findTrack(state.deckTrackUid[state.activeDeck]) || activeTracks()[0]; if (tr) window.open(`https://www.youtube.com/watch?v=${tr.videoId}`, '_blank', 'noopener,noreferrer'); else showToast('Nessun brano nella stanza attiva.'); return; }
           const d = state.activeDeck; const p = state.players[d];
-          if (state.mixActive && state.deckState[d] === 'playing') {
-            state.mixActive = false; try { p?.pauseVideo(); } catch (_) {} $('btnStartPause').textContent = 'Avvia Mix';
-          } else {
+          if (state.mixActive && state.deckState[d] === 'playing') { state.mixActive = false; try { p?.pauseVideo(); } catch (_) {} $('btnStartPause').textContent = 'Avvia Mix'; }
+          else {
             state.mixActive = true; $('btnStartPause').textContent = 'Pausa';
-            const tr = findTrack(state.deckTrackUid[d]) || activeTracks()[0];
-            if ((state.deckState[d] === 'paused' || state.deckState[d] === 'cued') && state.deckTrackUid[d]) {
-              applyStartMuteIfNeeded(d);
-              try { p?.playVideo(); } catch (_) {}
-            } else if (tr) playTrack(d, tr, false);
+            const tr = findTrack(state.deckTrackUid[d]) || activeTracks().find(t => !t.skipped) || activeTracks()[0];
+            if ((state.deckState[d] === 'paused' || state.deckState[d] === 'cued') && state.deckTrackUid[d]) { applyStartMuteIfNeeded(d); try { p?.playVideo(); } catch (_) {} }
+            else if (tr) playTrack(d, tr, false);
           }
         };
         $('btnNextMix').onclick = () => { state.mixActive = !state.settings.noApiMode; state.mixHold = false; syncSettingsUi(); startTransition(); };
         $('btnFadeOut').onclick = () => triggerFadeOut(2400);
         $('btnStopAll').onclick = () => {
           cancelTransition(); state.mixActive = false; state.mixHold = false; $('btnStartPause').textContent = 'Avvia Mix'; syncSettingsUi();
-          ['A', 'B'].forEach(d => {
-            try { state.players[d]?.pauseVideo(); } catch (_) {}
-            if (state.settings.noApiMode) syncTurntableState(d, 'no-api');
-            else if (state.deckState[d] !== 'idle' && state.deckState[d] !== 'error') syncTurntableState(d, 'paused');
-          });
+          ['A', 'B'].forEach(d => { try { state.players[d]?.pauseVideo(); } catch (_) {} syncTurntableState(d, state.settings.noApiMode ? 'no-api' : (state.deckState[d] !== 'idle' && state.deckState[d] !== 'error' ? 'paused' : state.deckState[d])); });
         };
 
-        $('btnHoldMix').onclick = () => {
-          state.mixHold = !state.mixHold;
-          syncSettingsUi();
-          showToast(state.mixHold ? 'HOLD attivo: crossfade automatico in attesa.' : 'HOLD disattivato.');
-        };
-        $('btnExtend15').onclick = () => {
-          const d = state.activeDeck;
-          state.extraTriggerOffset[d] = (state.extraTriggerOffset[d] || 0) + 15;
-          showToast(`Mix posticipato di +15s su Deck ${d}.`);
-        };
-        $('btnTalkover').onclick = () => {
-          state.settings.talkover = !state.settings.talkover;
-          saveState(); syncSettingsUi(); applyVolumes(true);
-          showToast(state.settings.talkover ? 'Talkover attivo (-50% volume).' : 'Talkover disattivato.');
-        };
-
+        $('btnHoldMix').onclick = () => { state.mixHold = !state.mixHold; syncSettingsUi(); showToast(state.mixHold ? 'HOLD attivo.' : 'HOLD disattivato.'); };
+        $('btnExtend15').onclick = () => { const d = state.activeDeck; state.extraTriggerOffset[d] = (state.extraTriggerOffset[d] || 0) + 15; showToast(`Mix posticipato di +15s su Deck ${d}.`); };
+        $('btnTalkover').onclick = () => { state.settings.talkover = !state.settings.talkover; saveState(); syncSettingsUi(); applyVolumes(true); };
         $('crossfader').oninput = (e) => { cancelTransition(); state.crossfader = Number(e.target.value); applyVolumes(); };
         $('curveSelect').onchange = (e) => { state.settings.curve = e.target.value; saveState(); applyVolumes(true); };
         $('rngMaster').oninput = (e) => { state.settings.masterVol = Number(e.target.value); $('valMaster').textContent = `${state.settings.masterVol}%`; saveState(); applyVolumes(); };
@@ -2430,41 +2305,28 @@
         $('rngOutro').oninput = (e) => { state.settings.outroTrim = Number(e.target.value); $('valOutro').textContent = `${state.settings.outroTrim}s`; saveState(); renderPlaylist(); };
         $('rngFadeAfter').oninput = (e) => { state.settings.fadeAfterSec = Number(e.target.value); saveState(); syncSettingsUi(); warnFadeAfterIfShort(); };
         document.querySelectorAll('[data-fade-after]').forEach(btn => {
-          btn.onclick = () => {
-            state.settings.fadeAfterSec = Number(btn.dataset.fadeAfter);
-            saveState(); syncSettingsUi(); warnFadeAfterIfShort();
-            showToast(state.settings.fadeAfterSec > 0 ? `Passaggio automatico attivo dopo ${state.settings.fadeAfterSec}s.` : 'Passaggio automatico a tempo disattivato (usa Outro Trim).');
-          };
+          btn.onclick = () => { state.settings.fadeAfterSec = Number(btn.dataset.fadeAfter); saveState(); syncSettingsUi(); warnFadeAfterIfShort(); };
         });
         $('btnStartMuted').onclick = () => { state.settings.startMuted = !state.settings.startMuted; saveState(); syncSettingsUi(); };
-        $('btnAutoUnmute').onclick = () => {
-          state.settings.autoUnmuteOnTransition = !state.settings.autoUnmuteOnTransition;
-          saveState(); syncSettingsUi();
-          showToast(state.settings.autoUnmuteOnTransition ? 'Auto-Unmute sul cambio attivo.' : 'Auto-Unmute disattivato (rispetta Mute manuale).');
-        };
+        $('btnAutoUnmute').onclick = () => { state.settings.autoUnmuteOnTransition = !state.settings.autoUnmuteOnTransition; saveState(); syncSettingsUi(); };
         $('btnUnmuteActive').onclick = () => {
-          const d = state.activeDeck;
-          state.muted[d] = false; state.settings.masterMuted = false;
-          $(`mute${d}`)?.classList.remove('is-active');
-          try { if (IS_IOS && state.players[d]?.unMute) state.players[d].unMute(); } catch (_) {}
-          saveState(); syncSettingsUi(); applyVolumes(true);
-          showToast(`Audio attivo sul Deck ${d}.`);
+          const d = state.activeDeck; state.muted[d] = false; state.settings.masterMuted = false;
+          $(`mute${d}`)?.classList.remove('is-active'); saveState(); syncSettingsUi(); applyVolumes(true);
         };
         $('btnAutoNext').onclick = () => { state.settings.autoNext = !state.settings.autoNext; saveState(); syncSettingsUi(); };
         $('btnRepeat').onclick = () => { state.settings.repeat = !state.settings.repeat; saveState(); syncSettingsUi(); };
         $('btnShuffle').onclick = () => { state.settings.shuffle = !state.settings.shuffle; saveState(); syncSettingsUi(); };
         $('btnMasterMute').onclick = () => { state.settings.masterMuted = !state.settings.masterMuted; saveState(); syncSettingsUi(); applyVolumes(true); };
 
-        $('btnBpmMatch').onclick = () => {
-          state.bpmMatchActive = !state.bpmMatchActive;
+        $('btnFilterActiveOnly').onclick = () => {
+          state.hideSkippedActive = !state.hideSkippedActive;
           syncSettingsUi(); renderPlaylist();
-          showToast(state.bpmMatchActive ? 'Filtro BPM ±15 attivo sul brano in onda.' : 'Filtro BPM disattivato.');
         };
+        $('btnBpmMatch').onclick = () => { state.bpmMatchActive = !state.bpmMatchActive; syncSettingsUi(); renderPlaylist(); };
         $('btnSortBpm').onclick = () => {
           const room = activeRoom(); if (!room || room.tracks.length < 2) return;
           room.tracks.sort((a, b) => (parseBpmNum(a) ?? 999) - (parseBpmNum(b) ?? 999));
           markRoomDirty(room); saveState(); renderAll();
-          showToast('Scaletta ordinata per BPM crescente.');
         };
 
         $('btnExportHistory').onclick = () => {
@@ -2472,41 +2334,23 @@
           const lines = state.playedLog.map(e => `${e.ts} | Deck ${e.deck} | ${e.roomCode || '-'} | ${e.title}${e.bpm ? ' (' + e.bpm + ' BPM)' : ''} | ${e.videoId}`);
           downloadFile(lines.join('\n'), 'yt-automix-cronologia.txt', 'text/plain;charset=utf-8');
         };
-        $('btnClearHistory').onclick = () => {
-          state.playedLog = []; state.lastLoggedDeckTrack = { A: null, B: null };
-          saveState(); renderHistory(); showToast('Cronologia svuotata.');
-        };
+        $('btnClearHistory').onclick = () => { state.playedLog = []; state.lastLoggedDeckTrack = { A: null, B: null }; saveState(); renderHistory(); };
 
         $('searchInput').oninput = (e) => { state.searchQuery = e.target.value; renderPlaylist(); };
         $('btnAutoFixBlocked').onclick = () => {
-          const room = activeRoom();
-          if (!room) return;
+          const room = activeRoom(); if (!room) return;
           let fixed = 0;
           room.tracks.forEach(t => {
             if (!t.error) return;
             const candidate = getValidYtId(t.fallbackId) || getValidYtId(AUTO_FALLBACK_IDS[t.videoId]);
-            if (candidate && candidate !== t.videoId) {
-              t.videoId = candidate;
-              t.error = null;
-              t.errorCode = null;
-              t.fallbackTried = false;
-              fixed++;
-            }
+            if (candidate && candidate !== t.videoId) { t.videoId = candidate; t.error = null; t.errorCode = null; t.fallbackTried = false; fixed++; }
           });
-          if (fixed > 0) {
-            markRoomDirty(room);
-            saveState();
-            renderAll();
-            showToast(`Sostituiti ${fixed} brani con ID alternativo.`);
-          } else {
-            showToast('Nessun fallback automatico disponibile: usa "Cerca alt. YT" e Mod.');
-          }
+          if (fixed > 0) { markRoomDirty(room); saveState(); renderAll(); showToast(`Sostituiti ${fixed} brani.`); }
+          else showToast('Nessun fallback automatico disponibile.');
         };
         $('btnResetErrors').onclick = () => {
           state.consecutiveErrors = 0; activeTracks().forEach(t => { t.error = null; t.errorCode = null; t.fallbackTried = false; });
-          $('btnResetErrors').classList.add('hidden');
-          $('btnAutoFixBlocked')?.classList.add('hidden');
-          hideAlert(); renderPlaylist();
+          $('btnResetErrors').classList.add('hidden'); $('btnAutoFixBlocked')?.classList.add('hidden'); hideAlert(); renderPlaylist();
         };
 
         const pl = $('playlistList');
@@ -2516,6 +2360,16 @@
           const room = activeRoom(); const idx = findTrackIdx(row.dataset.uid); const t = room.tracks[idx]; if (!t) return;
           const act = btn.dataset.action;
           if (act === 'play') { state.mixActive = !state.settings.noApiMode; playTrack(state.activeDeck, t, false); }
+          else if (act === 'toggleSkip') {
+            t.skipped = !t.skipped;
+            if (t.skipped && state.nextTrackUid === t.uid) {
+              const next = pickNext(state.deckTrackUid[state.activeDeck]);
+              state.nextTrackUid = next?.uid || null;
+              if (next) cueTrack(other(state.activeDeck), next, false);
+            }
+            markRoomDirty(room); saveState(); renderAll();
+            showToast(t.skipped ? `"${displayTrack(t)}" saltato.` : `"${displayTrack(t)}" rimesso in lista.`);
+          }
           else if (act === 'cueA') cueTrack('A', t, false);
           else if (act === 'cueB') cueTrack('B', t, false);
           else if (act === 'up' && idx > 0) { [room.tracks[idx - 1], room.tracks[idx]] = [room.tracks[idx], room.tracks[idx - 1]]; markRoomDirty(room); saveState(); renderAll(); }
@@ -2528,6 +2382,7 @@
             $('edArtist').value = t.artist; $('edTitle').value = t.title; $('edVideoId').value = t.videoId;
             $('edFallbackId').value = t.fallbackId; $('edMusicId').value = t.musicId; $('edBpm').value = t.bpm;
             $('edStart').value = t.startSec ?? ''; $('edEnd').value = t.endSec ?? ''; $('edNotes').value = t.notes;
+            $('edSkipped').checked = Boolean(t.skipped);
             $('trackModal').classList.remove('hidden');
           }
         };
@@ -2543,15 +2398,9 @@
         };
 
         const captureActiveTime = (inputId) => {
-          const d = state.activeDeck;
-          const p = state.players[d];
-          if (!state.ready[d] || !p || typeof p.getCurrentTime !== 'function') {
-            showToast('Deck attivo non pronto per la cattura.');
-            return;
-          }
-          const sec = Math.max(0, Math.round(Number(p.getCurrentTime()) || 0));
-          $(inputId).value = String(sec);
-          showToast(`Catturati ${sec}s dal Deck ${d}.`);
+          const d = state.activeDeck; const p = state.players[d];
+          if (!state.ready[d] || !p || typeof p.getCurrentTime !== 'function') { showToast('Deck attivo non pronto.'); return; }
+          $(inputId).value = String(Math.max(0, Math.round(Number(p.getCurrentTime()) || 0)));
         };
         $('btnCaptureStart').onclick = () => captureActiveTime('edStart');
         $('btnCaptureEnd').onclick = () => captureActiveTime('edEnd');
@@ -2561,14 +2410,17 @@
           const vid = getValidYtId($('edVideoId').value); if (!vid) { showToast('Video ID non valido.'); return; }
           const nextStart = $('edStart').value === '' ? null : Math.max(0, Number($('edStart').value));
           let nextEnd = $('edEnd').value === '' ? null : Math.max(0, Number($('edEnd').value));
-          if (nextStart !== null && nextEnd !== null && nextEnd <= nextStart) {
-            nextEnd = null;
-            showToast('Fine minore o uguale a Inizio: Fine azzerata.');
-          }
+          if (nextStart !== null && nextEnd !== null && nextEnd <= nextStart) nextEnd = null;
           t.artist = $('edArtist').value.trim(); t.title = $('edTitle').value.trim() || t.title;
           t.videoId = vid; t.fallbackId = getValidYtId($('edFallbackId').value) || ''; t.musicId = getValidYtId($('edMusicId').value) || '';
           t.bpm = $('edBpm').value.trim(); t.startSec = nextStart; t.endSec = nextEnd; t.notes = $('edNotes').value.trim();
+          t.skipped = Boolean($('edSkipped').checked);
           t.error = null; t.errorCode = null; t.fallbackTried = false;
+          if (t.skipped && state.nextTrackUid === t.uid) {
+            const next = pickNext(state.deckTrackUid[state.activeDeck]);
+            state.nextTrackUid = next?.uid || null;
+            if (next) cueTrack(other(state.activeDeck), next, false);
+          }
           ['A', 'B'].forEach(d => { if (state.deckTrackUid[d] === t.uid) updateDeckMeta(d, t); });
           markRoomDirty(); saveState(); renderAll(); $('trackModal').classList.add('hidden'); showToast('Brano salvato.');
         };
@@ -2576,36 +2428,26 @@
         $('quickAddInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('btnQuickAdd').click(); } });
         $('btnQuickAdd').onclick = async () => {
           const raw = $('quickAddInput').value.trim(); if (!raw) return;
-          const parsed = parseImportLine(raw);
-          if (!parsed) { showToast('Riga non valida o commento.'); return; }
+          const parsed = parseImportLine(raw); if (!parsed) { showToast('Riga non valida.'); return; }
           if (parsed.videoId) {
             const room = activeRoom(); const nt = normalizeTrack(parsed); room.tracks.push(nt);
             if (!state.deckTrackUid[state.activeDeck]) cueTrack(state.activeDeck, nt, false);
-            markRoomDirty(room); saveState(); renderAll(); $('quickAddInput').value = ''; showToast('Brano aggiunto.'); return;
+            markRoomDirty(room); saveState(); renderAll(); $('quickAddInput').value = ''; return;
           }
           const box = $('searchResultsBox'); box.textContent = ''; box.classList.remove('hidden');
           try {
             const data = await postJsonSafe(state.settings.searchEndpoint, { q: parsed.query, pin: getPin() });
             const items = data.items || [];
-            if (!items.length) {
-              const empty = document.createElement('div');
-              empty.style.cssText = 'font-size:0.8rem;color:var(--text-muted);padding:6px 2px;';
-              empty.textContent = 'Nessun risultato trovato.'; box.appendChild(empty); return;
-            }
+            if (!items.length) { box.textContent = 'Nessun risultato.'; return; }
             items.forEach(it => {
               const row = document.createElement('div'); row.className = 'search-result-item';
-              const info = document.createElement('div'); info.style.minWidth = '0';
-              const sp = document.createElement('strong'); sp.textContent = it.title; info.appendChild(sp);
-              const meta = document.createElement('span'); meta.className = 'search-result-meta';
-              meta.textContent = `${it.channel ? it.channel + ' • ' : ''}${it.videoId}`; info.appendChild(meta);
+              const sp = document.createElement('strong'); sp.textContent = it.title;
               const add = document.createElement('button'); add.type = 'button'; add.className = 'btn btn-sm btn-primary'; add.textContent = 'Aggiungi';
               add.onclick = () => {
                 const room = activeRoom(); const nt = normalizeTrack({ artist: '', title: it.title, videoId: it.videoId });
-                room.tracks.push(nt);
-                if (!state.deckTrackUid[state.activeDeck]) cueTrack(state.activeDeck, nt, false);
-                markRoomDirty(room); saveState(); renderAll(); box.classList.add('hidden'); $('quickAddInput').value = '';
+                room.tracks.push(nt); markRoomDirty(room); saveState(); renderAll(); box.classList.add('hidden'); $('quickAddInput').value = '';
               };
-              row.appendChild(info); row.appendChild(add); box.appendChild(row);
+              row.appendChild(sp); row.appendChild(add); box.appendChild(row);
             });
           } catch (err) { box.classList.add('hidden'); showToast(err.message); }
         };
@@ -2615,73 +2457,35 @@
           const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
           if (f.size > MAX_TXT_BYTES) { showToast('File troppo grande (max 2 MB).'); return; }
           const rd = new FileReader();
-          rd.onerror = () => showToast('Errore di lettura del file.');
           rd.onload = () => {
-            const rawLines = String(rd.result || '').replace(/^\uFEFF/, '').split(/\r?\n/);
-            const kept = []; let directCount = 0, queryCount = 0;
-            rawLines.forEach(l => { const p = parseImportLine(l); if (!p) return; kept.push(l.trim()); if (p.videoId) directCount++; else queryCount++; });
-            if (!kept.length) { showToast('Nessuna riga utile trovata nel file.'); return; }
-            const area = $('bulkImportArea');
-            area.value = area.value.trim() ? `${area.value.trim()}\n${kept.join('\n')}` : kept.join('\n');
-            const summary = `"${f.name}": ${kept.length} righe (${directCount} link/ID, ${queryCount} da cercare). Premi "Importa elenco".`;
-            $('bulkStatus').textContent = summary; showToast(summary, null, null, 6000);
+            const kept = String(rd.result || '').replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => parseImportLine(l));
+            if (!kept.length) { showToast('Nessuna riga utile.'); return; }
+            const area = $('bulkImportArea'); area.value = area.value.trim() ? `${area.value.trim()}\n${kept.join('\n')}` : kept.join('\n');
           };
           rd.readAsText(f, 'UTF-8');
         };
-        $('btnBulkClear').onclick = () => {
-          $('bulkImportArea').value = ''; $('bulkStatus').textContent = '';
-          $('bulkProgressWrap').classList.add('hidden'); $('bulkProgressBar').style.width = '0%';
-        };
+        $('btnBulkClear').onclick = () => { $('bulkImportArea').value = ''; $('bulkStatus').textContent = ''; $('bulkProgressWrap').classList.add('hidden'); };
         $('btnBulkImport').onclick = async () => {
           if (state.bulkRunning) return;
           const lines = $('bulkImportArea').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
           if (!lines.length) return;
-          const targetRoom = activeRoom();
-          state.bulkRunning = true; state.bulkAbort = false;
+          const targetRoom = activeRoom(); state.bulkRunning = true; state.bulkAbort = false;
           $('btnBulkImport').disabled = true; $('btnBulkCancel').classList.remove('hidden'); $('bulkProgressWrap').classList.remove('hidden');
-          let added = 0, skipped = 0, failed = 0;
+          let added = 0;
           try {
-            for (let i = 0; i < lines.length; i++) {
-              if (state.bulkAbort) break;
+            for (let i = 0; i < lines.length && !state.bulkAbort; i++) {
               $('bulkProgressBar').style.width = `${Math.round(((i + 1) / lines.length) * 100)}%`;
-              $('bulkStatus').textContent = `Elaborazione ${i + 1}/${lines.length}...`;
               const parsed = parseImportLine(lines[i]);
-              if (!parsed) { skipped++; continue; }
-              if (parsed.videoId) {
-                const nt = normalizeTrack(parsed); if (nt) { targetRoom.tracks.push(nt); added++; }
-              } else {
-                try {
-                  const data = await postJsonSafe(state.settings.searchEndpoint, { q: parsed.query, pin: getPin() });
-                  if (data.items?.[0]) {
-                    const nt = normalizeTrack({ artist: '', title: data.items[0].title, videoId: data.items[0].videoId });
-                    if (nt) { targetRoom.tracks.push(nt); added++; }
-                  } else failed++;
-                  await new Promise(r => setTimeout(r, 350));
-                } catch (err) {
-                  failed++;
-                  if (err.status === 401 || err.status === 429) { showToast(err.message); break; }
-                }
-              }
+              if (parsed?.videoId) { const nt = normalizeTrack(parsed); if (nt) { targetRoom.tracks.push(nt); added++; } }
             }
-          } finally {
-            state.bulkRunning = false; $('btnBulkImport').disabled = false; $('btnBulkCancel').classList.add('hidden');
-          }
-          const parts = [`Aggiunti ${added} brani`];
-          if (skipped) parts.push(`${skipped} intestazioni/commenti ignorati`);
-          if (failed) parts.push(`${failed} non trovati/errore`);
-          $('bulkStatus').textContent = `${parts.join(' • ')}.`;
-          if (added > 0) {
-            markRoomDirty(targetRoom); saveState(); renderAll();
-            if (targetRoom.id === state.activeRoomId && !state.deckTrackUid[state.activeDeck] && targetRoom.tracks[0]) {
-              cueTrack(state.activeDeck, targetRoom.tracks[0], false);
-            }
-          }
+          } finally { state.bulkRunning = false; $('btnBulkImport').disabled = false; $('btnBulkCancel').classList.add('hidden'); }
+          if (added > 0) { markRoomDirty(targetRoom); saveState(); renderAll(); showToast(`Aggiunti ${added} brani.`); }
         };
         $('btnBulkCancel').onclick = () => { state.bulkAbort = true; };
 
         $('sessionPinInput').oninput = (e) => sessionStorage.setItem(PIN_KEY, e.target.value.trim());
-        $('btnTogglePin').onclick = () => { const i = $('sessionPinInput'); i.type = i.type === 'password' ? 'text' : 'password'; $('btnTogglePin').textContent = i.type === 'password' ? 'Mostra' : 'Nascondi'; };
-        $('btnClearPin').onclick = () => { sessionStorage.removeItem(PIN_KEY); $('sessionPinInput').value = ''; showToast('PIN rimosso.'); };
+        $('btnTogglePin').onclick = () => { const i = $('sessionPinInput'); i.type = i.type === 'password' ? 'text' : 'password'; };
+        $('btnClearPin').onclick = () => { sessionStorage.removeItem(PIN_KEY); $('sessionPinInput').value = ''; };
 
         const openRooms = () => {
           const r = activeRoom(); $('rmName').value = r.name; $('rmCode').value = r.code;
@@ -2703,42 +2507,28 @@
         };
         $('btnDupRoom').onclick = () => {
           const r = activeRoom(); const copy = { ...JSON.parse(JSON.stringify(r)), id: uid(), code: normalizeCode(`${r.code}_CP`) || 'COPIA', name: `${r.name} (Copia)`, syncedAt: null, dirty: false };
-          state.rooms.push(copy); switchRoom(copy); showToast('Stanza duplicata.');
+          state.rooms.push(copy); switchRoom(copy);
         };
         $('btnDelRoom').onclick = () => {
           if (state.rooms.length <= 1) { showToast('Serve almeno una stanza.'); return; }
           const idx = state.rooms.findIndex(r => r.id === state.activeRoomId); const rem = state.rooms.splice(idx, 1)[0];
-          const fallbackRoom = state.rooms[0]; state.activeRoomId = null; switchRoom(fallbackRoom);
-          $('roomsModal').classList.add('hidden');
-          showToast(`Eliminata "${rem.name}"`, 'Annulla', () => { state.rooms.splice(idx, 0, rem); switchRoom(rem); }, 6000);
+          state.activeRoomId = null; switchRoom(state.rooms[0]); $('roomsModal').classList.add('hidden');
         };
         $('btnServerSave').onclick = async () => {
-          try {
-            const r = activeRoom();
-            const d = await postJsonSafe(state.settings.roomsEndpoint, { action: 'save', code: r.code, pin: getPin(), room: r });
-            r.dirty = false; r.syncedAt = d.updatedAt || new Date().toISOString(); saveState(); renderRoomsBar(); showToast('Salvata sul server.');
-          } catch (e) { showToast(e.message); }
+          try { const r = activeRoom(); const d = await postJsonSafe(state.settings.roomsEndpoint, { action: 'save', code: r.code, pin: getPin(), room: r }); r.dirty = false; r.syncedAt = d.updatedAt || new Date().toISOString(); saveState(); renderRoomsBar(); showToast('Salvata sul server.'); } catch (e) { showToast(e.message); }
         };
         $('btnServerLoad').onclick = async () => {
           try {
-            const c = normalizeCode($('serverLoadCode').value); if (!c) { showToast('Codice non valido.'); return; }
+            const c = normalizeCode($('serverLoadCode').value); if (!c) return;
             const d = await postJsonSafe(state.settings.roomsEndpoint, { action: 'load', code: c });
-            if (!d.room) throw new Error('Stanza non trovata.');
-            const nr = upsertServerRoom(c, d.room);
-            if (nr) {
-              const prevId = state.activeRoomId; state.activeRoomId = null;
-              if (prevId === nr.id) { state.activeRoomId = nr.id; saveState(); renderAll(); } else switchRoom(nr);
-              showToast(`Stanza "${nr.name}" caricata dal server.`);
-            }
+            const nr = upsertServerRoom(c, d.room); if (nr) switchRoom(nr);
           } catch (e) { showToast(e.message); }
         };
         $('btnServerList').onclick = async () => {
           const box = $('serverRoomsList'); box.textContent = ''; box.classList.remove('hidden');
           try {
             const d = await postJsonSafe(state.settings.roomsEndpoint, { action: 'list' });
-            const list = d.rooms || [];
-            if (!list.length) { box.textContent = 'Nessuna stanza salvata sul server.'; return; }
-            list.forEach(rm => {
+            (d.rooms || []).forEach(rm => {
               const row = document.createElement('div'); row.className = 'server-room-row';
               const sp = document.createElement('span'); sp.textContent = `${rm.name} (${rm.code})`;
               const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm btn-a'; b.textContent = 'Carica';
@@ -2748,15 +2538,12 @@
           } catch (e) { box.textContent = e.message; }
         };
         $('btnServerDelete').onclick = async () => {
-          try {
-            await postJsonSafe(state.settings.roomsEndpoint, { action: 'delete', code: activeRoom().code, pin: getPin() });
-            activeRoom().syncedAt = null; saveState(); renderRoomsBar(); showToast('Eliminata dal server.');
-          } catch (e) { showToast(e.message); }
+          try { await postJsonSafe(state.settings.roomsEndpoint, { action: 'delete', code: activeRoom().code, pin: getPin() }); activeRoom().syncedAt = null; saveState(); renderRoomsBar(); } catch (e) { showToast(e.message); }
         };
         $('btnCopyRoomLink').onclick = () => {
-          if (!IS_HTTP) { showToast('Disponibile solo quando caricata via http/https.'); return; }
+          if (!IS_HTTP) return;
           const url = `${location.origin}${location.pathname}?stanza=${encodeURIComponent(activeRoom().code)}`;
-          navigator.clipboard?.writeText(url).then(() => showToast('Link stanza copiato.')).catch(() => showToast(`Link: ${url}`));
+          navigator.clipboard?.writeText(url).then(() => showToast('Link copiato.')).catch(() => showToast(url));
         };
 
         const openPrint = () => { renderPrintContent(); $('printModal').classList.remove('hidden'); };
@@ -2767,13 +2554,13 @@
         $('btnDoPrint').onclick = () => { renderPrintContent(); window.print(); };
         $('btnDlTxt').onclick = () => {
           const r = activeRoom(); const lines = [`=== ${r.name} (${r.code}) ===`, ''];
-          r.tracks.forEach((t, i) => lines.push(`${i + 1}. ${displayTrack(t)} — https://www.youtube.com/watch?v=${t.videoId}`));
+          r.tracks.forEach((t, i) => lines.push(`${i + 1}. ${t.skipped ? '[SALTATO] ' : ''}${displayTrack(t)} — https://www.youtube.com/watch?v=${t.videoId}`));
           downloadFile(lines.join('\n'), `${r.code.toLowerCase()}.txt`, 'text/plain;charset=utf-8');
         };
         $('btnDlCsv').onclick = () => {
           const r = activeRoom();
-          const rows = [['#', 'Artista', 'Titolo', 'BPM', 'Note DJ', 'YouTube ID', 'URL'].map(csvSafe).join(';')];
-          r.tracks.forEach((t, i) => rows.push([i + 1, t.artist, t.title, t.bpm, t.notes, t.videoId, `https://www.youtube.com/watch?v=${t.videoId}`].map(csvSafe).join(';')));
+          const rows = [['#', 'Artista', 'Titolo', 'BPM', 'Note DJ', 'Saltato', 'YouTube ID', 'URL'].map(csvSafe).join(';')];
+          r.tracks.forEach((t, i) => rows.push([i + 1, t.artist, t.title, t.bpm, t.notes, t.skipped ? 'SI' : 'NO', t.videoId, `https://www.youtube.com/watch?v=${t.videoId}`].map(csvSafe).join(';')));
           downloadFile('\uFEFF' + rows.join('\r\n'), `${r.code.toLowerCase()}.csv`, 'text/csv;charset=utf-8');
         };
         const expRoom = () => downloadFile(JSON.stringify({ version: 4, room: activeRoom() }, null, 2), `${activeRoom().code.toLowerCase()}.json`, 'application/json');
@@ -2781,70 +2568,17 @@
         $('btnExportAllJson').onclick = () => downloadFile(JSON.stringify({ version: 4, rooms: state.rooms }, null, 2), 'yt-automix-tutte-le-stanze.json', 'application/json');
         $('btnImportJsonQuick').onclick = () => $('importJsonFile').click();
         $('importJsonFile').onchange = (e) => {
-          const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
-          if (f.size > MAX_TXT_BYTES) { showToast('File JSON troppo grande (max 2 MB).'); return; }
+          const f = e.target.files?.[0]; e.target.value = ''; if (!f || f.size > MAX_TXT_BYTES) return;
           const rd = new FileReader();
-          rd.onerror = () => showToast('Errore di lettura JSON.');
           rd.onload = () => {
             try {
               const p = JSON.parse(String(rd.result || '').replace(/^\uFEFF/, ''));
-              if (!p || typeof p !== 'object' || Array.isArray(p)) {
-                showToast('JSON non valido: atteso un oggetto.');
-                return;
-              }
-              const rawRooms = Array.isArray(p.rooms)
-                ? p.rooms
-                : (p.room && typeof p.room === 'object' ? [p.room] : []);
-              if (!rawRooms.length) {
-                showToast('Nessuna stanza valida trovata nel JSON.');
-                return;
-              }
-
+              const rawRooms = Array.isArray(p.rooms) ? p.rooms : (p.room ? [p.room] : []);
               const existingCodes = new Set(state.rooms.map(r => normalizeCode(r.code)).filter(Boolean));
               let lastAdded = null;
-              let addedRooms = 0;
-              let droppedTracksTotal = 0;
-
-              rawRooms.forEach((rm) => {
-                const res = sanitizeImportedRoom(rm, existingCodes);
-                if (!res) return;
-                state.rooms.push(res.room);
-                lastAdded = res.room;
-                addedRooms++;
-                droppedTracksTotal += res.droppedTracks;
-              });
-
-              if (!addedRooms || !lastAdded) {
-                showToast('Nessuna stanza importabile nel JSON.');
-                return;
-              }
-
-              let settingsApplied = false;
-              if (p.settings && typeof p.settings === 'object' && !Array.isArray(p.settings)) {
-                const { settings } = sanitizeSettings(p.settings);
-                state.settings = {
-                  ...settings,
-                  searchEndpoint: state.settings.searchEndpoint || DEFAULT_SETTINGS.searchEndpoint,
-                  roomsEndpoint: state.settings.roomsEndpoint || DEFAULT_SETTINGS.roomsEndpoint
-                };
-                settingsApplied = true;
-              }
-
-              saveState();
-              switchRoom(lastAdded);
-              syncSettingsUi();
-              applyVolumes(true);
-
-              const notes = [];
-              if (droppedTracksTotal > 0) notes.push(`${droppedTracksTotal} brani invalidi scartati`);
-              if (settingsApplied) notes.push('impostazioni sanificate');
-              const suffix = notes.length ? ` (${notes.join(', ')})` : '';
-              showToast(`Importate ${addedRooms} stanze${suffix}.`);
-              diag('INFO', 'Import JSON verificato', { addedRooms, droppedTracksTotal, settingsApplied });
-            } catch (err) {
-              diag('WARN', 'Import JSON fallito', { err: err.message });
-              showToast('JSON non valido o corrotto.');
-            }
+              rawRooms.forEach(rm => { const res = sanitizeImportedRoom(rm, existingCodes); if (res) { state.rooms.push(res.room); lastAdded = res.room; } });
+              if (lastAdded) { saveState(); switchRoom(lastAdded); showToast('Importazione JSON completata.'); }
+            } catch (_) { showToast('JSON non valido.'); }
           };
           rd.readAsText(f, 'UTF-8');
         };
@@ -2866,12 +2600,8 @@
         if (!IS_HTTP) $('fileBanner').classList.remove('hidden');
         if (IS_IOS) $('iosNotice').classList.remove('hidden');
         $('sessionPinInput').value = sessionStorage.getItem(PIN_KEY) || '';
-        diag('INFO', 'Boot v4.4.3', { href: location.href, origin: location.origin, online: navigator.onLine });
-        loadState();
-        renderAll();
-        bindEvents();
-        initYouTubeApi(false);
-        loadRoomFromUrlParam();
+        diag('INFO', 'Boot v4.4.4', { href: location.href, origin: location.origin, online: navigator.onLine });
+        loadState(); renderAll(); bindEvents(); initYouTubeApi(false); loadRoomFromUrlParam();
       });
     })();
   </script>
