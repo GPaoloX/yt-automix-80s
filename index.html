@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <title>YT AutoMix 80s v4.2.0 — Picture-Disc Dual Deck, Stanze &amp; Stampa A4</title>
+  <title>YT AutoMix 80s v4.4.0 — Picture-Disc Dual Deck, Stanze &amp; Stampa A4</title>
   <style>
     /* =====================================================================
        1. DESIGN TOKENS & PALETTE CONSOLE DJ (WCAG AA)
@@ -227,6 +227,8 @@
     .deck-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
     .deck-a { border-color: rgba(0, 229, 255, 0.35); }
     .deck-b { border-color: rgba(255, 46, 166, 0.35); }
+    .deck-card.is-on-air.deck-a { box-shadow: 0 0 0 1px rgba(0, 229, 255, 0.55), 0 10px 26px rgba(0, 229, 255, 0.08); }
+    .deck-card.is-on-air.deck-b { box-shadow: 0 0 0 1px rgba(255, 46, 166, 0.55), 0 10px 26px rgba(255, 46, 166, 0.08); }
     .deck-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
     .badge {
       display: inline-flex; align-items: center; gap: 4px;
@@ -270,9 +272,7 @@
       z-index: 0;
     }
     .vinyl-disc {
-      position: absolute;
-      inset: 0;
-      border-radius: 50%;
+      position: absolute; inset: 0; border-radius: 50%;
       background:
         repeating-radial-gradient(circle, rgba(255,255,255,0.05) 0 1px, rgba(0,0,0,0.24) 1px 4px),
         radial-gradient(circle, #181c26 0%, #090c12 72%, #151923 100%);
@@ -328,16 +328,9 @@
     .turntable.is-fit .vinyl-center iframe, .turntable.is-fit .vinyl-center > div { width: 100%; height: 100%; }
     .turntable.is-fit .vinyl-tonearm { opacity: 0.15; }
     .no-api-placeholder {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 18px;
-      text-align: center;
+      position: relative; width: 100%; height: 100%;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 8px; padding: 18px; text-align: center;
       background: radial-gradient(circle at 50% 35%, rgba(255,255,255,0.08), #090c12 72%);
       color: var(--text);
     }
@@ -398,10 +391,10 @@
     }
 
     /* =====================================================================
-       5. MIXER CENTRALE, PLAYLIST & AGGIUNGI
+       5. MIXER CENTRALE, PLAYLIST & CRONOLOGIA
        ===================================================================== */
     .mixer-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; align-items: center; }
-    .xfade-labels { display: flex; justify-content: space-between; font-size: 0.78rem; font-family: var(--mono); margin-bottom: 6px; }
+    .xfade-labels { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.78rem; font-family: var(--mono); margin-bottom: 6px; flex-wrap: wrap; }
     .xfade-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 0.78rem; color: var(--text-muted); }
     .params-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     .param-box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
@@ -439,6 +432,10 @@
       color: #ff8bc9; font-size: 0.72rem; font-weight: 700; text-decoration: none; white-space: nowrap;
     }
     .btn-ytm:hover { background: rgba(255, 46, 166, 0.24); }
+
+    .history-list { display: flex; flex-direction: column; gap: 4px; max-height: 190px; overflow-y: auto; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px; font-family: var(--mono); font-size: 0.74rem; }
+    .history-item { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 4px 6px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+    .history-item:last-child { border-bottom: 0; }
 
     .search-results { display: flex; flex-direction: column; gap: 6px; }
     .search-result-item {
@@ -521,7 +518,7 @@
   <div class="app-shell">
     <div id="fileBanner" class="banner banner-warn hidden" role="alert">
       <span>
-        <strong>Protocollo locale (<code>file://</code>):</strong> gli embed YouTube possono bloccarsi con errori 150/152/153. Avvia un server HTTP locale:
+        <strong>Protocollo locale (<code>file://</code> / <code>content://</code>):</strong> gli embed YouTube possono bloccarsi con errori 150/152/153. Avvia un server HTTP locale:
         <code>python3 -m http.server 8080</code>
       </span>
       <button type="button" id="btnCopyServerCmd" class="btn btn-sm">Copia comando</button>
@@ -542,13 +539,14 @@
         <div class="brand">
           <div class="brand-icon" aria-hidden="true">DJ</div>
           <div>
-            <h1>YT AutoMix 80s <span style="color:var(--deck-a);">v4.2.0</span></h1>
-            <p>Picture-Disc Dual Deck • YT Queue &amp; Music • Stanze • Stampa A4</p>
+            <h1>YT AutoMix 80s <span style="color:var(--deck-a);">v4.4.0</span></h1>
+            <p>Picture-Disc Dual Deck • Countdown &amp; Hold • Talkover • Cronologia • Stampa A4</p>
           </div>
         </div>
         <div class="header-actions">
           <button type="button" id="btnStartPause" class="btn btn-primary">Avvia Mix</button>
           <button type="button" id="btnNextMix" class="btn">Crossfade ora ⏭</button>
+          <button type="button" id="btnFadeOut" class="btn btn-warn">Fade Out</button>
           <button type="button" id="btnStopAll" class="btn btn-danger">Stop</button>
           <button type="button" id="btnOpenPrintTop" class="btn btn-a">Stampa A4</button>
           <button type="button" id="btnToggleNoApi" class="btn btn-sm">No-API</button>
@@ -583,10 +581,11 @@
       <section class="decks-stage" aria-label="Giradischi Dual Deck">
         <div class="decks-grid">
           <!-- DECK A -->
-          <article id="deckCardA" class="card deck-card deck-a" aria-label="Deck A">
+          <article id="deckCardA" class="card deck-card deck-a is-on-air" aria-label="Deck A">
             <div class="deck-head">
               <div class="toolbar-group">
                 <span class="badge badge-a">DECK A</span>
+                <span id="roleA" class="badge badge-ok">ON AIR</span>
                 <span id="stateA" class="badge">idle</span>
                 <span id="fbA" class="badge badge-warn hidden">Fallback</span>
               </div>
@@ -634,6 +633,7 @@
             <div class="deck-head">
               <div class="toolbar-group">
                 <span class="badge badge-b">DECK B</span>
+                <span id="roleB" class="badge">NEXT</span>
                 <span id="stateB" class="badge">idle</span>
                 <span id="fbB" class="badge badge-warn hidden">Fallback</span>
               </div>
@@ -684,6 +684,7 @@
           <div class="xfade-labels">
             <span style="color:var(--deck-a);font-weight:700;">100% A</span>
             <span id="xfadeReadout">Crossfader: 100% A</span>
+            <span id="mixCountdownBadge" class="badge badge-a">Mix: --:--</span>
             <span style="color:var(--deck-b);font-weight:700;">100% B</span>
           </div>
           <input type="range" id="crossfader" class="crossfader" style="width:100%;" min="0" max="1" step="0.005" value="0" aria-label="Crossfader manuale" />
@@ -696,6 +697,9 @@
               </select>
             </label>
             <div class="toolbar-group">
+              <button type="button" id="btnHoldMix" class="btn btn-sm btn-warn">Hold</button>
+              <button type="button" id="btnExtend15" class="btn btn-sm">+15s</button>
+              <button type="button" id="btnTalkover" class="btn btn-sm">Talkover</button>
               <button type="button" id="btnAutoNext" class="btn btn-sm is-active">Auto-Next</button>
               <button type="button" id="btnRepeat" class="btn btn-sm is-active">Ripeti</button>
               <button type="button" id="btnShuffle" class="btn btn-sm">Shuffle</button>
@@ -720,6 +724,24 @@
             <div class="param-head"><span>Outro Trim</span><strong id="valOutro">4s</strong></div>
             <input type="range" id="rngOutro" min="0" max="30" value="4" aria-label="Taglio outro" />
           </div>
+          <div class="param-box">
+            <div class="param-head"><span>Cambio automatico dopo</span><strong id="valFadeAfter">Off</strong></div>
+            <input type="range" id="rngFadeAfter" min="0" max="240" step="5" value="0" aria-label="Secondi prima del cambio automatico tra deck" />
+            <div class="toolbar-group" style="gap:4px;">
+              <button type="button" class="btn btn-sm" data-fade-after="0">Off</button>
+              <button type="button" class="btn btn-sm" data-fade-after="60">60s</button>
+              <button type="button" class="btn btn-sm" data-fade-after="90">90s</button>
+              <button type="button" class="btn btn-sm" data-fade-after="120">120s</button>
+            </div>
+          </div>
+          <div class="param-box">
+            <div class="param-head"><span>Avvio deck in mute</span><strong id="valStartMuted">Off</strong></div>
+            <div class="toolbar-group">
+              <button type="button" id="btnStartMuted" class="btn btn-sm" style="flex:1;">Parti mutato</button>
+              <button type="button" id="btnAutoUnmute" class="btn btn-sm">Auto-Unmute</button>
+              <button type="button" id="btnUnmuteActive" class="btn btn-sm btn-a">Audio ON</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -730,15 +752,33 @@
             <h2 id="activeRoomHeading" style="margin:0;font-size:1.02rem;">Scaletta</h2>
             <span id="playlistCount" class="badge">0 brani</span>
             <span id="netDurationBadge" class="badge badge-a">0:00 netti</span>
+            <span id="activeBpmBadge" class="badge">— BPM</span>
           </div>
           <div class="toolbar-group">
             <a id="btnOpenYtQueue" class="btn btn-sm btn-primary" target="_blank" rel="noopener noreferrer">Apri coda su YouTube</a>
             <div id="extraQueueChunks" class="toolbar-group"></div>
+            <button type="button" id="btnBpmMatch" class="btn btn-sm">BPM ±15</button>
+            <button type="button" id="btnSortBpm" class="btn btn-sm">Ordina BPM</button>
             <input type="search" id="searchInput" placeholder="Filtra titolo, artista, BPM..." aria-label="Filtra scaletta" />
             <button type="button" id="btnResetErrors" class="btn btn-sm btn-warn hidden">Azzera errori</button>
           </div>
         </div>
         <div id="playlistList" class="playlist-scroll" role="list"></div>
+      </section>
+
+      <!-- CRONOLOGIA SERATA -->
+      <section class="card" aria-label="Cronologia brani suonati">
+        <div class="playlist-toolbar" style="margin-bottom:6px;">
+          <div class="toolbar-group">
+            <h2 style="margin:0;font-size:0.96rem;">Cronologia serata</h2>
+            <span id="historyCount" class="badge">0 suonati</span>
+          </div>
+          <div class="toolbar-group">
+            <button type="button" id="btnExportHistory" class="btn btn-sm">Esporta Log TXT</button>
+            <button type="button" id="btnClearHistory" class="btn btn-sm btn-danger">Svuota Log</button>
+          </div>
+        </div>
+        <div id="historyList" class="history-list"></div>
       </section>
 
       <!-- AGGIUNGI / IMPORTA VIA PROXY -->
@@ -842,8 +882,20 @@
         <div class="form-field"><label for="edFallbackId">Fallback ID</label><input type="text" id="edFallbackId" maxlength="11" /></div>
         <div class="form-field"><label for="edMusicId">YT Music ID (opzionale)</label><input type="text" id="edMusicId" maxlength="11" /></div>
         <div class="form-field"><label for="edBpm">BPM</label><input type="text" id="edBpm" /></div>
-        <div class="form-field"><label for="edStart">Inizio (sec)</label><input type="number" id="edStart" min="0" /></div>
-        <div class="form-field"><label for="edEnd">Fine (sec)</label><input type="number" id="edEnd" min="0" /></div>
+        <div class="form-field">
+          <label for="edStart">Inizio (sec)</label>
+          <div class="toolbar-group">
+            <input type="number" id="edStart" min="0" style="flex:1;" />
+            <button type="button" id="btnCaptureStart" class="btn btn-sm btn-a">Set In</button>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="edEnd">Fine (sec)</label>
+          <div class="toolbar-group">
+            <input type="number" id="edEnd" min="0" style="flex:1;" />
+            <button type="button" id="btnCaptureEnd" class="btn btn-sm btn-b">Set Out</button>
+          </div>
+        </div>
         <div class="form-field full"><label for="edNotes">Note DJ</label><input type="text" id="edNotes" /></div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
@@ -863,6 +915,7 @@
       <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:0.8rem;">
         <label><input type="radio" name="printScope" value="active" checked /> Solo stanza attiva</label>
         <label><input type="radio" name="printScope" value="all" /> Tutte le stanze</label>
+        <label><input type="checkbox" id="chkPrintHistory" checked /> Includi cronologia serata</label>
       </div>
       <div id="printPreviewWrap" class="print-preview-wrap"></div>
       <div class="toolbar-group" style="justify-content:space-between;">
@@ -937,19 +990,27 @@
         version: 4,
         activeRoomId: null,
         rooms: [],
+        playedLog: [],
         settings: {
           crossfadeSec: 6, curve: 'equalPower', introTrim: 0, outroTrim: 4,
+          fadeAfterSec: 0, startMuted: false, autoUnmuteOnTransition: true,
           autoNext: true, repeat: true, shuffle: false, masterVol: 90, masterMuted: false,
+          talkover: false,
           noApiMode: false,
           searchEndpoint: 'api/yt-search.php', roomsEndpoint: 'api/stanze.php'
         },
         printScope: 'active',
+        includePrintHistory: true,
+        bpmMatchActive: false,
+        mixHold: false,
+        extraTriggerOffset: { A: 0, B: 0 },
+        lastLoggedDeckTrack: { A: null, B: null },
         apiLoaded: false, apiLoading: false, apiRetries: 0, apiTimeoutId: null, apiStartMs: 0,
         players: { A: null, B: null }, ready: { A: false, B: false }, muted: { A: false, B: false },
         deckState: { A: 'idle', B: 'idle' }, deckTrackUid: { A: null, B: null }, deckUsingFallback: { A: false, B: false },
         lastSentVol: { A: -1, B: -1 },
         crossfader: 0, activeDeck: 'A', nextTrackUid: null, mixActive: false,
-        transitionToken: 0, transition: null, rafId: null, draggingSeek: { A: false, B: false },
+        transitionToken: 0, transition: null, fadeOutTimer: null, rafId: null, draggingSeek: { A: false, B: false },
         consecutiveErrors: 0, healthyPlaySince: null,
         searchQuery: '', editingTrackUid: null, dragSrcUid: null,
         bulkAbort: false, bulkRunning: false, toastTimer: null,
@@ -1047,6 +1108,9 @@
       function normalizeTrack(t) {
         const vid = getValidYtId(t?.videoId);
         if (!vid) return null;
+        const rawStart = (t.startSec !== null && t.startSec !== '' && Number.isFinite(Number(t.startSec))) ? Math.max(0, Number(t.startSec)) : null;
+        let rawEnd = (t.endSec !== null && t.endSec !== '' && Number.isFinite(Number(t.endSec))) ? Math.max(0, Number(t.endSec)) : null;
+        if (rawStart !== null && rawEnd !== null && rawEnd <= rawStart) rawEnd = null;
         return {
           uid: t.uid || uid(),
           artist: String(t.artist || '').trim(),
@@ -1055,8 +1119,8 @@
           fallbackId: getValidYtId(t.fallbackId) || '',
           musicId: getValidYtId(t.musicId) || '',
           durationSec: Number.isFinite(Number(t.durationSec)) ? Math.max(0, Number(t.durationSec)) : 0,
-          startSec: t.startSec !== null && t.startSec !== '' && Number.isFinite(Number(t.startSec)) ? Math.max(0, Number(t.startSec)) : null,
-          endSec: t.endSec !== null && t.endSec !== '' && Number.isFinite(Number(t.endSec)) ? Math.max(0, Number(t.endSec)) : null,
+          startSec: rawStart,
+          endSec: rawEnd,
           bpm: String(t.bpm || '').trim(),
           notes: String(t.notes || '').trim(),
           error: null, errorCode: null, fallbackTried: false
@@ -1070,6 +1134,12 @@
       function other(d) { return d === 'A' ? 'B' : 'A'; }
       function effStart(t) { return t && t.startSec !== null ? t.startSec : state.settings.introTrim; }
       function markRoomDirty(r = activeRoom()) { if (r) { r.dirty = true; r.updatedAt = new Date().toISOString(); } }
+
+      function parseBpmNum(t) {
+        if (!t || !t.bpm) return null;
+        const n = parseFloat(String(t.bpm).replace(',', '.'));
+        return Number.isFinite(n) && n > 0 ? n : null;
+      }
 
       function calcNetDuration(room) {
         if (!room || !room.tracks.length) return 0;
@@ -1105,7 +1175,7 @@
       function announce(msg) { const el = $('ariaLive'); el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 20); }
 
       /* =====================================================================
-         PERSISTENZA LOCALSTORAGE v4 & MIGRAZIONE
+         PERSISTENZA LOCALSTORAGE v4 & CRONOLOGIA
          ===================================================================== */
       function createDefaultRoom() {
         return {
@@ -1120,6 +1190,7 @@
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify({
             version: 4, activeRoomId: state.activeRoomId, settings: state.settings,
+            playedLog: state.playedLog.slice(0, 200),
             rooms: state.rooms.map(r => ({
               id: r.id, code: r.code, name: r.name, subtitle: r.subtitle || '',
               eventDate: r.eventDate || '', venue: r.venue || '', djNotes: r.djNotes || '',
@@ -1148,6 +1219,7 @@
                 tracks: Array.isArray(r.tracks) ? r.tracks.map(normalizeTrack).filter(Boolean) : []
               }));
               if (p.settings) state.settings = { ...state.settings, ...p.settings };
+              if (Array.isArray(p.playedLog)) state.playedLog = p.playedLog.slice(0, 200);
               state.activeRoomId = state.rooms.some(r => r.id === p.activeRoomId) ? p.activeRoomId : state.rooms[0].id;
               loaded = true; break;
             }
@@ -1155,6 +1227,25 @@
         }
         if (!loaded) { const d = createDefaultRoom(); state.rooms = [d]; state.activeRoomId = d.id; }
         saveState();
+      }
+
+      function recordPlayedTrack(deck, track) {
+        if (!track) return;
+        const key = `${track.uid}:${track.videoId}`;
+        if (state.lastLoggedDeckTrack[deck] === key) return;
+        state.lastLoggedDeckTrack[deck] = key;
+        const room = activeRoom();
+        state.playedLog.unshift({
+          ts: new Date().toISOString(),
+          deck,
+          roomCode: room?.code || '',
+          title: displayTrack(track),
+          bpm: track.bpm || '',
+          videoId: track.videoId
+        });
+        if (state.playedLog.length > 200) state.playedLog.length = 200;
+        saveState();
+        renderHistory();
       }
 
       /* =====================================================================
@@ -1225,7 +1316,7 @@
         });
         const ct = (res.headers.get('content-type') || '').toLowerCase();
         const text = await res.text();
-        if (!ct.includes('application/json')) throw new Error('Proxy PHP non attivo o blocco anti-bot. Usa URL/ID YouTube diretti.');
+        if (!ct.includes('application/json')) throw new Error('Proxy PHP non attivo (normale su GitHub Pages). Usa URL/ID o file .txt.');
         let data = {};
         try { data = JSON.parse(text); } catch (_) { throw new Error('JSON non valido dal server.'); }
         if (!res.ok) { const e = new Error(data.error || `HTTP ${res.status}`); e.status = res.status; throw e; }
@@ -1235,6 +1326,20 @@
       /* =====================================================================
          YOUTUBE IFRAME API, NO-API FALLBACK & GIRADISCHI SYNC
          ===================================================================== */
+      function syncDeckRoles() {
+        const act = state.activeDeck;
+        const nxt = other(act);
+        $('deckCardA').classList.toggle('is-on-air', act === 'A');
+        $('deckCardB').classList.toggle('is-on-air', act === 'B');
+        $('roleA').textContent = act === 'A' ? 'ON AIR' : 'NEXT';
+        $('roleA').className = 'badge ' + (act === 'A' ? 'badge-ok' : 'badge-a');
+        $('roleB').textContent = act === 'B' ? 'ON AIR' : 'NEXT';
+        $('roleB').className = 'badge ' + (act === 'B' ? 'badge-ok' : 'badge-b');
+        const activeTrack = findTrack(state.deckTrackUid[nxt] && act === 'A' ? state.deckTrackUid.A : state.deckTrackUid[act]);
+        const bpm = parseBpmNum(activeTrack);
+        $('activeBpmBadge').textContent = bpm ? `${bpm} BPM` : '— BPM';
+      }
+
       function syncTurntableState(deck, st) {
         const el = $(deck === 'A' ? 'turntableA' : 'turntableB');
         if (el) el.dataset.state = st;
@@ -1272,19 +1377,15 @@
 
           const ytLink = document.createElement('a');
           ytLink.href = `https://www.youtube.com/watch?v=${track.videoId}`;
-          ytLink.target = '_blank';
-          ytLink.rel = 'noopener noreferrer';
-          ytLink.className = 'btn btn-sm btn-primary';
-          ytLink.textContent = 'YouTube';
+          ytLink.target = '_blank'; ytLink.rel = 'noopener noreferrer';
+          ytLink.className = 'btn btn-sm btn-primary'; ytLink.textContent = 'YouTube';
           links.appendChild(ytLink);
 
           const ytmId = getValidYtId(track.musicId) || track.videoId;
           const ytmLink = document.createElement('a');
           ytmLink.href = `https://music.youtube.com/watch?v=${ytmId}`;
-          ytmLink.target = '_blank';
-          ytmLink.rel = 'noopener noreferrer';
-          ytmLink.className = 'btn-ytm';
-          ytmLink.textContent = 'YT Music';
+          ytmLink.target = '_blank'; ytmLink.rel = 'noopener noreferrer';
+          ytmLink.className = 'btn-ytm'; ytmLink.textContent = 'YT Music';
           links.appendChild(ytmLink);
 
           box.appendChild(links);
@@ -1331,6 +1432,7 @@
           ['A', 'B'].forEach(d => syncTurntableState(d, 'idle'));
           diag('INFO', 'Modalità No-API disattivata');
         }
+        syncSettingsUi();
       }
 
       function initYouTubeApi(isRetry = false) {
@@ -1423,6 +1525,7 @@
           $(`title${deck}`).textContent = 'Nessun brano caricato'; $(`meta${deck}`).textContent = '—';
           $(`num${deck}`).textContent = '—'; $(`fb${deck}`).classList.add('hidden'); $(`err${deck}`).classList.add('hidden');
           if (state.settings.noApiMode) renderNoApiPlaceholder(deck, null);
+          syncDeckRoles();
           return;
         }
         const idx = findTrackIdx(track.uid);
@@ -1434,6 +1537,7 @@
         $(`err${deck}`).classList.toggle('hidden', !track.error);
         if (track.error) $(`err${deck}`).textContent = `Err ${track.errorCode || ''}`;
         if (state.settings.noApiMode) renderNoApiPlaceholder(deck, track);
+        syncDeckRoles();
       }
 
       function setVolDedup(deck, volInt) {
@@ -1443,7 +1547,7 @@
           state.lastSentVol[deck] = v;
           try {
             if (v === 0 && IS_IOS && p.mute) p.mute();
-            else if (v > 0 && IS_IOS && p.unMute) p.unMute();
+            else if (v > 0 && IS_IOS && p.unMute && !state.muted[deck]) p.unMute();
             p.setVolume(v);
           } catch (_) {}
         }
@@ -1456,7 +1560,8 @@
       function applyVolumes(force = false) {
         if (force) { state.lastSentVol.A = -1; state.lastSentVol.B = -1; }
         const x = Math.max(0, Math.min(1, state.crossfader));
-        const m = state.settings.masterMuted ? 0 : state.settings.masterVol / 100;
+        const duck = state.settings.talkover ? 0.5 : 1;
+        const m = state.settings.masterMuted ? 0 : (state.settings.masterVol / 100) * duck;
         const gA = state.settings.curve === 'linear' ? (1 - x) : Math.cos(x * Math.PI * 0.5);
         const gB = state.settings.curve === 'linear' ? x : Math.sin(x * Math.PI * 0.5);
         const vA = state.muted.A ? 0 : Math.round(gA * m * 100);
@@ -1469,9 +1574,17 @@
         $('xfadeReadout').textContent = bp === 0 ? 'Crossfader: 100% A' : bp === 100 ? 'Crossfader: 100% B' : `Crossfader: ${100 - bp}% A / ${bp}% B`;
       }
 
+      function applyStartMuteIfNeeded(deck) {
+        if (!state.settings.startMuted) return;
+        state.muted[deck] = true;
+        $(`mute${deck}`)?.classList.add('is-active');
+        applyVolumes(true);
+      }
+
       function cueTrack(deck, track, useFb = false) {
         if (!track) return;
         state.deckTrackUid[deck] = track.uid;
+        state.extraTriggerOffset[deck] = 0;
         state.deckUsingFallback[deck] = useFb && Boolean(track.fallbackId);
         const vid = state.deckUsingFallback[deck] ? track.fallbackId : track.videoId;
         updateDeckMeta(deck, track);
@@ -1485,11 +1598,14 @@
       function playTrack(deck, track, useFb = false) {
         if (!track) return;
         state.deckTrackUid[deck] = track.uid;
+        state.extraTriggerOffset[deck] = 0;
         state.deckUsingFallback[deck] = useFb && Boolean(track.fallbackId);
         const vid = state.deckUsingFallback[deck] ? track.fallbackId : track.videoId;
         updateDeckMeta(deck, track);
+        if (!state.transition) applyStartMuteIfNeeded(deck);
         if (state.settings.noApiMode) {
           syncTurntableState(deck, 'no-api');
+          recordPlayedTrack(deck, track);
           showToast(`No-API: ${displayTrack(track)} pronto sul Deck ${deck}.`);
         } else if (state.ready[deck] && state.players[deck]) {
           try { syncTurntableState(deck, 'loading'); state.players[deck].loadVideoById({ videoId: vid, startSeconds: effStart(track) }); } catch (_) {}
@@ -1538,6 +1654,7 @@
 
       function cancelTransition() {
         if (state.transition) { clearTimeout(state.transition.gateTimer); state.transition = null; }
+        if (state.fadeOutTimer) { clearInterval(state.fadeOutTimer); state.fadeOutTimer = null; }
         if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
       }
       function startTransition(target = null, overrideSec = null) {
@@ -1559,7 +1676,10 @@
           return;
         }
         state.transition.gateTimer = setTimeout(() => {
-          if (state.transition && state.transition.token === token && state.transition.phase === 'gating') openGate(to);
+          if (state.transition && state.transition.token === token && state.transition.phase === 'gating') {
+            diag('WARN', 'gateTimer scaduto, apro rampa crossfade', { to });
+            openGate(to);
+          }
         }, 4500);
       }
       function openGate(deck) {
@@ -1581,26 +1701,67 @@
         const { from, to } = state.transition; state.transition = null;
         if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
         state.crossfader = to === 'A' ? 0 : 1; $('crossfader').value = state.crossfader;
-        state.activeDeck = to; applyVolumes(true);
+        state.activeDeck = to;
+        if (state.settings.autoUnmuteOnTransition) {
+          state.muted[to] = false;
+          $(`mute${to}`)?.classList.remove('is-active');
+          try { if (IS_IOS && state.players[to]?.unMute) state.players[to].unMute(); } catch (_) {}
+        }
+        applyVolumes(true);
         try { state.players[from]?.pauseVideo(); } catch (_) {}
         syncTurntableState(from, state.settings.noApiMode ? 'no-api' : 'paused');
         const next = pickNext(state.deckTrackUid[to]); state.nextTrackUid = next?.uid || null;
         if (next) cueTrack(from, next, false);
+        syncDeckRoles();
         updateRowClasses();
+      }
+
+      function triggerFadeOut(durationMs = 2400) {
+        cancelTransition();
+        state.mixActive = false;
+        $('btnStartPause').textContent = 'Avvia Mix';
+        const d = state.activeDeck;
+        if (state.settings.noApiMode || !state.ready[d] || !state.players[d]) {
+          try { state.players[d]?.pauseVideo(); } catch (_) {}
+          syncTurntableState(d, state.settings.noApiMode ? 'no-api' : 'paused');
+          return;
+        }
+        const startVol = state.settings.masterMuted ? 0 : state.settings.masterVol;
+        const t0 = Date.now();
+        state.fadeOutTimer = setInterval(() => {
+          const p = Math.min(1, (Date.now() - t0) / durationMs);
+          state.settings.masterVol = Math.round(startVol * (1 - p));
+          $('rngMaster').value = state.settings.masterVol;
+          $('valMaster').textContent = `${state.settings.masterVol}%`;
+          applyVolumes(true);
+          if (p >= 1) {
+            clearInterval(state.fadeOutTimer); state.fadeOutTimer = null;
+            try { state.players[d]?.pauseVideo(); } catch (_) {}
+            syncTurntableState(d, 'paused');
+            state.settings.masterVol = startVol;
+            $('rngMaster').value = startVol;
+            $('valMaster').textContent = `${startVol}%`;
+            saveState();
+            showToast('Fade Out completato.');
+          }
+        }, 80);
       }
 
       function handlePlayerState(deck, st) {
         if (st === YT.PlayerState.PLAYING) {
           syncTurntableState(deck, 'playing'); state.healthyPlaySince = Date.now();
           const trNow = findTrack(state.deckTrackUid[deck]);
-          if (trNow && trNow.durationSec === 0) {
-            try {
-              const liveDur = Math.round(Number(state.players[deck]?.getDuration()) || 0);
-              if (liveDur > 0) {
-                trNow.durationSec = liveDur; saveState();
-                $('netDurationBadge').textContent = `${fmtTime(calcNetDuration(activeRoom()))} netti`;
-              }
-            } catch (_) {}
+          if (trNow) {
+            recordPlayedTrack(deck, trNow);
+            if (trNow.durationSec === 0) {
+              try {
+                const liveDur = Math.round(Number(state.players[deck]?.getDuration()) || 0);
+                if (liveDur > 0) {
+                  trNow.durationSec = liveDur; saveState();
+                  $('netDurationBadge').textContent = `${fmtTime(calcNetDuration(activeRoom()))} netti`;
+                }
+              } catch (_) {}
+            }
           }
           if (state.transition && state.transition.phase === 'gating' && state.transition.to === deck) openGate(deck);
           else if (deck === state.activeDeck && !state.transition) {
@@ -1608,6 +1769,7 @@
             if (nxt && state.deckTrackUid[other(deck)] !== nxt.uid) { state.nextTrackUid = nxt.uid; cueTrack(other(deck), nxt); }
           }
           state.mixActive = true; $('btnStartPause').textContent = 'Pausa';
+          syncDeckRoles();
         } else if (st === YT.PlayerState.BUFFERING) syncTurntableState(deck, 'buffering');
         else if (st === YT.PlayerState.PAUSED) { if (state.deckState[deck] !== 'error') syncTurntableState(deck, 'paused'); }
         else if (st === YT.PlayerState.ENDED) {
@@ -1655,6 +1817,7 @@
 
       setInterval(() => {
         if (state.healthyPlaySince && Date.now() - state.healthyPlaySince >= 2000 && state.consecutiveErrors > 0) state.consecutiveErrors = 0;
+        let countdownText = 'Mix: --:--';
         ['A', 'B'].forEach(deck => {
           const p = state.players[deck];
           if (!state.ready[deck] || !p || typeof p.getCurrentTime !== 'function') return;
@@ -1662,14 +1825,33 @@
           try { cur = Number(p.getCurrentTime()) || 0; dur = Number(p.getDuration()) || 0; } catch (_) { return; }
           $(`cur${deck}`).textContent = fmtTime(cur); $(`dur${deck}`).textContent = fmtTime(dur);
           if (!state.draggingSeek[deck]) $(`seek${deck}`).value = dur > 0 ? Math.round((cur / dur) * 1000) : 0;
-          if (deck === state.activeDeck && state.mixActive && state.settings.autoNext && !state.transition && state.deckState[deck] === 'playing' && dur > 0) {
+          if (deck === state.activeDeck && dur > 0) {
             const tr = findTrack(state.deckTrackUid[deck]);
-            if (tr && tr.durationSec > 120 && dur < 50) return;
             const s = effStart(tr);
             const e = (tr && tr.endSec !== null && tr.endSec > 0) ? Math.min(tr.endSec, dur) : Math.max(s, dur - state.settings.outroTrim);
-            if (cur >= Math.max(s, e - state.settings.crossfadeSec)) startTransition();
+            const normalTrigger = Math.max(s, e - state.settings.crossfadeSec);
+            const fa = Number(state.settings.fadeAfterSec) || 0;
+            const timedTrigger = (fa > 0 ? Math.min(s + fa, normalTrigger) : normalTrigger) + (state.extraTriggerOffset[deck] || 0);
+            const rem = Math.max(0, Math.ceil(timedTrigger - cur));
+            countdownText = state.mixHold ? `HOLD (${fmtTime(rem)})` : `Mix: ${fmtTime(rem)}`;
+            if (
+              state.mixActive &&
+              state.settings.autoNext &&
+              !state.mixHold &&
+              !state.transition &&
+              state.deckState[deck] === 'playing'
+            ) {
+              const isMidRollAdOrGlitch = Boolean(tr && tr.durationSec > 120 && dur < 50);
+              if (!isMidRollAdOrGlitch && cur >= timedTrigger) {
+                diag('INFO', `Crossfade automatico Deck ${deck} -> ${other(deck)}`, {
+                  cur: Math.round(cur), trigger: Math.round(timedTrigger), fadeAfterSec: fa, crossfadeSec: state.settings.crossfadeSec
+                });
+                startTransition();
+              }
+            }
           }
         });
+        $('mixCountdownBadge').textContent = countdownText;
       }, 250);
 
       /* =====================================================================
@@ -1714,7 +1896,7 @@
       }
 
       /* =====================================================================
-         RENDERING STANZE, PLAYLIST & STAMPA (XSS-SAFE)
+         RENDERING STANZE, PLAYLIST, CRONOLOGIA & STAMPA (XSS-SAFE)
          ===================================================================== */
       function renderRoomsBar() {
         const wrap = $('roomsScroll'); wrap.textContent = '';
@@ -1736,6 +1918,7 @@
         $('playlistCount').textContent = `${room ? room.tracks.length : 0} brani`;
         $('netDurationBadge').textContent = `${fmtTime(calcNetDuration(room))} netti`;
         updateYouTubeQueueLinks(room ? room.tracks : []);
+        syncDeckRoles();
 
         if (!room || !room.tracks.length) {
           const e = document.createElement('div');
@@ -1744,9 +1927,13 @@
           list.appendChild(e); return;
         }
         const q = state.searchQuery.trim().toLowerCase();
+        const activeTrack = findTrack(state.deckTrackUid[state.activeDeck]);
+        const refBpm = parseBpmNum(activeTrack);
         const frag = document.createDocumentFragment();
         room.tracks.forEach((t, idx) => {
           if (q && !t.title.toLowerCase().includes(q) && !t.artist.toLowerCase().includes(q) && !t.bpm.toLowerCase().includes(q)) return;
+          const tBpm = parseBpmNum(t);
+          if (state.bpmMatchActive && refBpm && (!tBpm || Math.abs(tBpm - refBpm) > 15)) return;
           const row = document.createElement('div'); row.className = 'track-row'; row.dataset.uid = t.uid; row.draggable = true;
 
           const main = document.createElement('div'); main.className = 'track-main';
@@ -1757,6 +1944,10 @@
           const idS = document.createElement('span'); idS.textContent = t.videoId; sub.appendChild(idS);
           if (t.durationSec > 0) { const d = document.createElement('span'); d.textContent = fmtTime(t.durationSec); sub.appendChild(d); }
           if (t.bpm) { const b = document.createElement('span'); b.style.color = 'var(--deck-a)'; b.textContent = `${t.bpm} BPM`; sub.appendChild(b); }
+          if (t.startSec !== null || t.endSec !== null) {
+            const trBadge = document.createElement('span'); trBadge.style.color = 'var(--ok)';
+            trBadge.textContent = `Trim ${t.startSec ?? 0}–${t.endSec ?? 'end'}s`; sub.appendChild(trBadge);
+          }
           if (t.error) { const er = document.createElement('span'); er.style.color = 'var(--err)'; er.textContent = t.error; sub.appendChild(er); }
           info.appendChild(tb); info.appendChild(sub); main.appendChild(num); main.appendChild(info);
 
@@ -1775,6 +1966,27 @@
         list.appendChild(frag); updateRowClasses();
       }
 
+      function renderHistory() {
+        const box = $('historyList'); box.textContent = '';
+        $('historyCount').textContent = `${state.playedLog.length} suonati`;
+        if (!state.playedLog.length) {
+          const e = document.createElement('div');
+          e.style.color = 'var(--text-muted)';
+          e.textContent = 'Nessun brano ancora registrato in questa sessione.';
+          box.appendChild(e); return;
+        }
+        state.playedLog.slice(0, 60).forEach(entry => {
+          const row = document.createElement('div'); row.className = 'history-item';
+          const left = document.createElement('span');
+          const timeStr = entry.ts ? new Date(entry.ts).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '';
+          left.textContent = `[${timeStr}] Deck ${entry.deck} • ${entry.title}`;
+          const right = document.createElement('span');
+          right.style.color = 'var(--text-muted)';
+          right.textContent = `${entry.roomCode || ''}${entry.bpm ? ' • ' + entry.bpm + ' BPM' : ''}`;
+          row.appendChild(left); row.appendChild(right); box.appendChild(row);
+        });
+      }
+
       function updateRowClasses() {
         $('playlistList').querySelectorAll('.track-row').forEach(r => {
           const id = r.dataset.uid; const t = findTrack(id);
@@ -1785,7 +1997,7 @@
         });
       }
 
-      function buildPrintPageEl(room) {
+      function buildPrintPageEl(room, includeHistory) {
         const page = document.createElement('div'); page.className = 'print-room-page';
         const hdr = document.createElement('div'); hdr.className = 'print-header';
         const left = document.createElement('div');
@@ -1815,13 +2027,23 @@
           tbody.appendChild(tr);
         });
         tbl.appendChild(tbody); page.appendChild(tbl);
+
+        if (includeHistory && state.playedLog.length) {
+          const hTitle = document.createElement('p'); hTitle.className = 'print-dj-notes';
+          hTitle.style.marginTop = '12px';
+          hTitle.textContent = `Cronologia serata (${state.playedLog.length} brani registrati): ${state.playedLog.slice(0, 25).map(e => e.title).join(' • ')}`;
+          page.appendChild(hTitle);
+        }
         return page;
       }
       function renderPrintContent() {
         const rooms = state.printScope === 'all' ? state.rooms : [activeRoom()].filter(Boolean);
         const prev = $('printPreviewWrap'); prev.textContent = '';
         const sheet = $('print-sheet'); sheet.textContent = '';
-        rooms.forEach(r => { prev.appendChild(buildPrintPageEl(r)); sheet.appendChild(buildPrintPageEl(r)); });
+        rooms.forEach(r => {
+          prev.appendChild(buildPrintPageEl(r, state.includePrintHistory));
+          sheet.appendChild(buildPrintPageEl(r, state.includePrintHistory));
+        });
       }
       function downloadFile(content, filename, mime) {
         const url = URL.createObjectURL(new Blob([content], { type: mime }));
@@ -1831,18 +2053,40 @@
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
       function syncSettingsUi() {
+        const noApi = Boolean(state.settings.noApiMode);
         $('rngMaster').value = state.settings.masterVol; $('valMaster').textContent = `${state.settings.masterVol}%`;
         $('rngFade').value = state.settings.crossfadeSec; $('valFade').textContent = `${state.settings.crossfadeSec}s`;
         $('rngIntro').value = state.settings.introTrim; $('valIntro').textContent = `${state.settings.introTrim}s`;
         $('rngOutro').value = state.settings.outroTrim; $('valOutro').textContent = `${state.settings.outroTrim}s`;
+        const fa = Number(state.settings.fadeAfterSec) || 0;
+        $('rngFadeAfter').value = fa;
+        $('valFadeAfter').textContent = fa > 0 ? `${fa}s` : 'Off';
+        document.querySelectorAll('[data-fade-after]').forEach(btn => {
+          btn.classList.toggle('is-active', Number(btn.dataset.fadeAfter) === fa);
+        });
+        $('btnStartMuted').classList.toggle('is-active', Boolean(state.settings.startMuted));
+        $('btnStartMuted').disabled = noApi;
+        $('btnAutoUnmute').classList.toggle('is-active', Boolean(state.settings.autoUnmuteOnTransition));
+        $('btnAutoUnmute').disabled = noApi;
+        $('valStartMuted').textContent = state.settings.startMuted ? 'ON' : 'Off';
+        $('btnTalkover').classList.toggle('is-active', Boolean(state.settings.talkover));
+        $('btnTalkover').disabled = noApi;
+        $('btnHoldMix').classList.toggle('is-active', Boolean(state.mixHold));
+        $('btnBpmMatch').classList.toggle('is-active', Boolean(state.bpmMatchActive));
         $('curveSelect').value = state.settings.curve;
         $('btnAutoNext').classList.toggle('is-active', state.settings.autoNext);
         $('btnRepeat').classList.toggle('is-active', state.settings.repeat);
         $('btnShuffle').classList.toggle('is-active', state.settings.shuffle);
         $('btnMasterMute').classList.toggle('is-active', state.settings.masterMuted);
-        $('btnToggleNoApi')?.classList.toggle('is-active', Boolean(state.settings.noApiMode));
+        $('btnToggleNoApi')?.classList.toggle('is-active', noApi);
       }
-      function renderAll() { renderRoomsBar(); renderPlaylist(); syncSettingsUi(); applyVolumes(true); }
+      function warnFadeAfterIfShort() {
+        const fa = Number(state.settings.fadeAfterSec) || 0;
+        if (fa > 0 && fa <= state.settings.crossfadeSec + 5) {
+          showToast(`Attenzione: ${fa}s è molto vicino al crossfade (${state.settings.crossfadeSec}s).`);
+        }
+      }
+      function renderAll() { renderRoomsBar(); renderPlaylist(); renderHistory(); syncSettingsUi(); applyVolumes(true); }
 
       /* =====================================================================
          EVENTI
@@ -1857,12 +2101,14 @@
         $('btnEnableNoApi').onclick = () => setNoApiMode(true, 'dal banner');
         $('btnToggleNoApi').onclick = () => {
           const next = !state.settings.noApiMode;
+          if (!next) state.apiRetries = 0;
           setNoApiMode(next, next ? 'manuale' : '');
           if (!next) initYouTubeApi(true);
         };
         $('btnRetryYt').onclick = () => {
           hideAlert();
           state.settings.noApiMode = false;
+          state.apiRetries = 0;
           $('btnToggleNoApi')?.classList.remove('is-active');
           initYouTubeApi(true);
         };
@@ -1927,13 +2173,15 @@
             state.mixActive = true; $('btnStartPause').textContent = 'Pausa';
             const tr = findTrack(state.deckTrackUid[d]) || activeTracks()[0];
             if ((state.deckState[d] === 'paused' || state.deckState[d] === 'cued') && state.deckTrackUid[d]) {
+              applyStartMuteIfNeeded(d);
               try { p?.playVideo(); } catch (_) {}
             } else if (tr) playTrack(d, tr, false);
           }
         };
-        $('btnNextMix').onclick = () => { state.mixActive = !state.settings.noApiMode; startTransition(); };
+        $('btnNextMix').onclick = () => { state.mixActive = !state.settings.noApiMode; state.mixHold = false; syncSettingsUi(); startTransition(); };
+        $('btnFadeOut').onclick = () => triggerFadeOut(2400);
         $('btnStopAll').onclick = () => {
-          cancelTransition(); state.mixActive = false; $('btnStartPause').textContent = 'Avvia Mix';
+          cancelTransition(); state.mixActive = false; state.mixHold = false; $('btnStartPause').textContent = 'Avvia Mix'; syncSettingsUi();
           ['A', 'B'].forEach(d => {
             try { state.players[d]?.pauseVideo(); } catch (_) {}
             if (state.settings.noApiMode) syncTurntableState(d, 'no-api');
@@ -1941,16 +2189,76 @@
           });
         };
 
+        $('btnHoldMix').onclick = () => {
+          state.mixHold = !state.mixHold;
+          syncSettingsUi();
+          showToast(state.mixHold ? 'HOLD attivo: crossfade automatico in attesa.' : 'HOLD disattivato.');
+        };
+        $('btnExtend15').onclick = () => {
+          const d = state.activeDeck;
+          state.extraTriggerOffset[d] = (state.extraTriggerOffset[d] || 0) + 15;
+          showToast(`Mix posticipato di +15s su Deck ${d}.`);
+        };
+        $('btnTalkover').onclick = () => {
+          state.settings.talkover = !state.settings.talkover;
+          saveState(); syncSettingsUi(); applyVolumes(true);
+          showToast(state.settings.talkover ? 'Talkover attivo (-50% volume).' : 'Talkover disattivato.');
+        };
+
         $('crossfader').oninput = (e) => { cancelTransition(); state.crossfader = Number(e.target.value); applyVolumes(); };
         $('curveSelect').onchange = (e) => { state.settings.curve = e.target.value; saveState(); applyVolumes(true); };
         $('rngMaster').oninput = (e) => { state.settings.masterVol = Number(e.target.value); $('valMaster').textContent = `${state.settings.masterVol}%`; saveState(); applyVolumes(); };
-        $('rngFade').oninput = (e) => { state.settings.crossfadeSec = Number(e.target.value); $('valFade').textContent = `${state.settings.crossfadeSec}s`; saveState(); renderPlaylist(); };
+        $('rngFade').oninput = (e) => { state.settings.crossfadeSec = Number(e.target.value); $('valFade').textContent = `${state.settings.crossfadeSec}s`; saveState(); renderPlaylist(); warnFadeAfterIfShort(); };
         $('rngIntro').oninput = (e) => { state.settings.introTrim = Number(e.target.value); $('valIntro').textContent = `${state.settings.introTrim}s`; saveState(); renderPlaylist(); };
         $('rngOutro').oninput = (e) => { state.settings.outroTrim = Number(e.target.value); $('valOutro').textContent = `${state.settings.outroTrim}s`; saveState(); renderPlaylist(); };
+        $('rngFadeAfter').oninput = (e) => { state.settings.fadeAfterSec = Number(e.target.value); saveState(); syncSettingsUi(); warnFadeAfterIfShort(); };
+        document.querySelectorAll('[data-fade-after]').forEach(btn => {
+          btn.onclick = () => {
+            state.settings.fadeAfterSec = Number(btn.dataset.fadeAfter);
+            saveState(); syncSettingsUi(); warnFadeAfterIfShort();
+            showToast(state.settings.fadeAfterSec > 0 ? `Passaggio automatico attivo dopo ${state.settings.fadeAfterSec}s.` : 'Passaggio automatico a tempo disattivato (usa Outro Trim).');
+          };
+        });
+        $('btnStartMuted').onclick = () => { state.settings.startMuted = !state.settings.startMuted; saveState(); syncSettingsUi(); };
+        $('btnAutoUnmute').onclick = () => {
+          state.settings.autoUnmuteOnTransition = !state.settings.autoUnmuteOnTransition;
+          saveState(); syncSettingsUi();
+          showToast(state.settings.autoUnmuteOnTransition ? 'Auto-Unmute sul cambio attivo.' : 'Auto-Unmute disattivato (rispetta Mute manuale).');
+        };
+        $('btnUnmuteActive').onclick = () => {
+          const d = state.activeDeck;
+          state.muted[d] = false; state.settings.masterMuted = false;
+          $(`mute${d}`)?.classList.remove('is-active');
+          try { if (IS_IOS && state.players[d]?.unMute) state.players[d].unMute(); } catch (_) {}
+          saveState(); syncSettingsUi(); applyVolumes(true);
+          showToast(`Audio attivo sul Deck ${d}.`);
+        };
         $('btnAutoNext').onclick = () => { state.settings.autoNext = !state.settings.autoNext; saveState(); syncSettingsUi(); };
         $('btnRepeat').onclick = () => { state.settings.repeat = !state.settings.repeat; saveState(); syncSettingsUi(); };
         $('btnShuffle').onclick = () => { state.settings.shuffle = !state.settings.shuffle; saveState(); syncSettingsUi(); };
         $('btnMasterMute').onclick = () => { state.settings.masterMuted = !state.settings.masterMuted; saveState(); syncSettingsUi(); applyVolumes(true); };
+
+        $('btnBpmMatch').onclick = () => {
+          state.bpmMatchActive = !state.bpmMatchActive;
+          syncSettingsUi(); renderPlaylist();
+          showToast(state.bpmMatchActive ? 'Filtro BPM ±15 attivo sul brano in onda.' : 'Filtro BPM disattivato.');
+        };
+        $('btnSortBpm').onclick = () => {
+          const room = activeRoom(); if (!room || room.tracks.length < 2) return;
+          room.tracks.sort((a, b) => (parseBpmNum(a) ?? 999) - (parseBpmNum(b) ?? 999));
+          markRoomDirty(room); saveState(); renderAll();
+          showToast('Scaletta ordinata per BPM crescente.');
+        };
+
+        $('btnExportHistory').onclick = () => {
+          if (!state.playedLog.length) { showToast('Cronologia vuota.'); return; }
+          const lines = state.playedLog.map(e => `${e.ts} | Deck ${e.deck} | ${e.roomCode || '-'} | ${e.title}${e.bpm ? ' (' + e.bpm + ' BPM)' : ''} | ${e.videoId}`);
+          downloadFile(lines.join('\n'), 'yt-automix-cronologia.txt', 'text/plain;charset=utf-8');
+        };
+        $('btnClearHistory').onclick = () => {
+          state.playedLog = []; state.lastLoggedDeckTrack = { A: null, B: null };
+          saveState(); renderHistory(); showToast('Cronologia svuotata.');
+        };
 
         $('searchInput').oninput = (e) => { state.searchQuery = e.target.value; renderPlaylist(); };
         $('btnResetErrors').onclick = () => {
@@ -1991,13 +2299,32 @@
           state.dragSrcUid = null;
         };
 
+        const captureActiveTime = (inputId) => {
+          const d = state.activeDeck;
+          const p = state.players[d];
+          if (!state.ready[d] || !p || typeof p.getCurrentTime !== 'function') {
+            showToast('Deck attivo non pronto per la cattura.');
+            return;
+          }
+          const sec = Math.max(0, Math.round(Number(p.getCurrentTime()) || 0));
+          $(inputId).value = String(sec);
+          showToast(`Catturati ${sec}s dal Deck ${d}.`);
+        };
+        $('btnCaptureStart').onclick = () => captureActiveTime('edStart');
+        $('btnCaptureEnd').onclick = () => captureActiveTime('edEnd');
+
         $('btnSaveTrackEdit').onclick = () => {
           const t = findTrack(state.editingTrackUid); if (!t) return;
           const vid = getValidYtId($('edVideoId').value); if (!vid) { showToast('Video ID non valido.'); return; }
+          const nextStart = $('edStart').value === '' ? null : Math.max(0, Number($('edStart').value));
+          let nextEnd = $('edEnd').value === '' ? null : Math.max(0, Number($('edEnd').value));
+          if (nextStart !== null && nextEnd !== null && nextEnd <= nextStart) {
+            nextEnd = null;
+            showToast('Fine minore o uguale a Inizio: Fine azzerata.');
+          }
           t.artist = $('edArtist').value.trim(); t.title = $('edTitle').value.trim() || t.title;
           t.videoId = vid; t.fallbackId = getValidYtId($('edFallbackId').value) || ''; t.musicId = getValidYtId($('edMusicId').value) || '';
-          t.bpm = $('edBpm').value.trim(); t.startSec = $('edStart').value === '' ? null : Math.max(0, Number($('edStart').value));
-          t.endSec = $('edEnd').value === '' ? null : Math.max(0, Number($('edEnd').value)); t.notes = $('edNotes').value.trim();
+          t.bpm = $('edBpm').value.trim(); t.startSec = nextStart; t.endSec = nextEnd; t.notes = $('edNotes').value.trim();
           ['A', 'B'].forEach(d => { if (state.deckTrackUid[d] === t.uid) updateDeckMeta(d, t); });
           markRoomDirty(); saveState(); renderAll(); $('trackModal').classList.add('hidden'); showToast('Brano salvato.');
         };
@@ -2192,6 +2519,7 @@
         $('btnOpenPrintTop').onclick = openPrint;
         window.addEventListener('beforeprint', renderPrintContent);
         document.querySelectorAll('input[name="printScope"]').forEach(el => el.onchange = (e) => { state.printScope = e.target.value; renderPrintContent(); });
+        $('chkPrintHistory').onchange = (e) => { state.includePrintHistory = e.target.checked; renderPrintContent(); };
         $('btnDoPrint').onclick = () => { renderPrintContent(); window.print(); };
         $('btnDlTxt').onclick = () => {
           const r = activeRoom(); const lines = [`=== ${r.name} (${r.code}) ===`, ''];
@@ -2250,7 +2578,7 @@
         if (!IS_HTTP) $('fileBanner').classList.remove('hidden');
         if (IS_IOS) $('iosNotice').classList.remove('hidden');
         $('sessionPinInput').value = sessionStorage.getItem(PIN_KEY) || '';
-        diag('INFO', 'Boot v4.2.0', { href: location.href, origin: location.origin, online: navigator.onLine });
+        diag('INFO', 'Boot v4.4.0', { href: location.href, origin: location.origin, online: navigator.onLine });
         loadState();
         renderAll();
         bindEvents();
