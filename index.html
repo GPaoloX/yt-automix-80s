@@ -1,0 +1,2263 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>YT AutoMix 80s v4.2.0 — Picture-Disc Dual Deck, Stanze &amp; Stampa A4</title>
+  <style>
+    /* =====================================================================
+       1. DESIGN TOKENS & PALETTE CONSOLE DJ (WCAG AA)
+       ===================================================================== */
+    :root {
+      --bg: #0b0e14;
+      --surface: #131823;
+      --surface-alt: #1a2130;
+      --border: #232c3d;
+      --border-strong: #35425b;
+      --text: #f1f5f9;
+      --text-muted: #9aa7bd;
+      --deck-a: #00e5ff;
+      --deck-a-soft: rgba(0, 229, 255, 0.16);
+      --deck-b: #ff2ea6;
+      --deck-b-soft: rgba(255, 46, 166, 0.16);
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.16);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.14);
+      --err: #f87171;
+      --err-soft: rgba(248, 113, 113, 0.16);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.45;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    :focus-visible { outline: 2px solid var(--deck-a); outline-offset: 2px; }
+    button, input, select, textarea, a { font: inherit; color: inherit; }
+    .mono { font-family: var(--mono); }
+    .hidden { display: none !important; }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+    }
+
+    /* =====================================================================
+       2. BANNER, HEADER & BARRA STANZE
+       ===================================================================== */
+    .banner {
+      padding: 10px 14px;
+      font-size: 0.82rem;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .banner-warn { background: var(--warn-soft); border-color: rgba(251, 191, 36, 0.45); color: #fde68a; }
+    .banner-err { background: var(--err-soft); border-color: rgba(248, 113, 113, 0.45); color: #fecaca; }
+    .banner-info { background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+
+    .diag-drawer {
+      max-width: 1340px;
+      margin: 0 auto 10px;
+      padding: 10px 12px;
+      background: #070a10;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: #cbd5e1;
+      white-space: pre-wrap;
+      max-height: 190px;
+      overflow-y: auto;
+    }
+
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(11, 14, 20, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+    .header-inner {
+      max-width: 1340px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-icon {
+      width: 40px; height: 40px; border-radius: 10px; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--deck-a), var(--deck-b));
+      display: grid; place-items: center; color: #06090f; font-weight: 900; font-size: 0.9rem;
+    }
+    .brand h1 { margin: 0; font-size: 1.02rem; font-weight: 800; letter-spacing: -0.02em; }
+    .brand p { margin: 0; font-size: 0.72rem; color: var(--text-muted); }
+    .header-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .rooms-bar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px;
+    }
+    .rooms-bar-inner {
+      max-width: 1340px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .rooms-scroll {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+      flex: 1 1 320px;
+      min-width: 0;
+      scrollbar-width: thin;
+    }
+    .room-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      min-height: 38px; padding: 0 12px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--bg);
+      color: var(--text-muted); font-size: 0.8rem; font-weight: 600;
+      cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+    .room-pill:hover { border-color: var(--border-strong); color: var(--text); }
+    .room-pill.is-active { border-color: var(--deck-a); background: var(--deck-a-soft); color: var(--text); }
+    .sync-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #64748b; }
+    .sync-dot.synced { background: var(--ok); }
+    .sync-dot.dirty { background: var(--warn); }
+
+    /* =====================================================================
+       3. BOTTONI & CONTROLLI FORM
+       ===================================================================== */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 40px; padding: 0 13px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border); background: var(--surface-alt);
+      color: var(--text); font-size: 0.82rem; font-weight: 600;
+      cursor: pointer; white-space: nowrap; text-decoration: none;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:hover:not(:disabled):not(.is-disabled) { border-color: var(--border-strong); background: #232c42; }
+    .btn:disabled, .btn.is-disabled { opacity: 0.42; cursor: not-allowed; }
+    .btn-sm { min-height: 34px; padding: 0 10px; font-size: 0.76rem; }
+    .btn-icon { min-width: 34px; min-height: 34px; padding: 0; }
+    .btn-primary { background: var(--ok); border-color: var(--ok); color: #052016; font-weight: 700; }
+    .btn-primary:hover:not(:disabled) { background: #4ade9f; }
+    .btn-a { background: var(--deck-a-soft); border-color: rgba(0, 229, 255, 0.5); color: var(--deck-a); }
+    .btn-b { background: var(--deck-b-soft); border-color: rgba(255, 46, 166, 0.5); color: var(--deck-b); }
+    .btn-danger { background: var(--err-soft); border-color: rgba(248, 113, 113, 0.5); color: #fecaca; }
+    .btn-warn { background: var(--warn-soft); border-color: rgba(251, 191, 36, 0.5); color: #fde68a; }
+    .btn.is-active { border-color: var(--deck-a); background: var(--deck-a-soft); color: var(--deck-a); }
+
+    select, input[type="text"], input[type="search"], input[type="password"], input[type="number"], input[type="date"], textarea {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 10px;
+      font-size: 0.84rem;
+      min-height: 38px;
+    }
+    textarea { width: 100%; resize: vertical; font-family: var(--mono); min-height: 86px; }
+
+    /* =====================================================================
+       4. LAYOUT & GIRADISCHI PICTURE-DISC
+       ===================================================================== */
+    .container {
+      max-width: 1340px;
+      margin: 0 auto;
+      padding: 14px 14px 52px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+
+    .mobile-deck-switcher {
+      display: none;
+      gap: 6px;
+      background: var(--surface);
+      padding: 6px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+    }
+    .mobile-deck-switcher button {
+      flex: 1; min-height: 40px; border-radius: var(--radius-sm);
+      border: 1px solid transparent; background: transparent;
+      color: var(--text-muted); font-size: 0.82rem; font-weight: 700; cursor: pointer;
+    }
+    .mobile-deck-switcher button.is-active {
+      background: var(--surface-alt); border-color: var(--border-strong); color: var(--text);
+    }
+
+    .decks-stage { position: relative; }
+    .decks-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .deck-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+    .deck-a { border-color: rgba(0, 229, 255, 0.35); }
+    .deck-b { border-color: rgba(255, 46, 166, 0.35); }
+    .deck-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: 999px;
+      font-size: 0.7rem; font-weight: 700; font-family: var(--mono);
+      border: 1px solid var(--border); background: var(--surface-alt); color: var(--text-muted);
+    }
+    .badge-a { background: var(--deck-a-soft); border-color: rgba(0, 229, 255, 0.45); color: var(--deck-a); }
+    .badge-b { background: var(--deck-b-soft); border-color: rgba(255, 46, 166, 0.45); color: var(--deck-b); }
+    .badge-ok { background: var(--ok-soft); border-color: rgba(52, 211, 153, 0.45); color: var(--ok); }
+    .badge-warn { background: var(--warn-soft); border-color: rgba(251, 191, 36, 0.45); color: var(--warn); }
+    .badge-err { background: var(--err-soft); border-color: rgba(248, 113, 113, 0.45); color: var(--err); }
+
+    .deck-title-box { min-width: 0; text-align: center; }
+    .deck-title { margin: 0; font-size: 0.96rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .deck-meta { margin: 2px 0 0; font-size: 0.72rem; font-family: var(--mono); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .turntable {
+      --deck-accent: var(--deck-a);
+      --deck-accent-soft: var(--deck-a-soft);
+      --deck-level: 0;
+      position: relative;
+      width: min(100%, 340px);
+      aspect-ratio: 1 / 1;
+      margin-inline: auto;
+      user-select: none;
+    }
+    .turntable.deck-b {
+      --deck-accent: var(--deck-b);
+      --deck-accent-soft: var(--deck-b-soft);
+    }
+    .turntable::before {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 50%;
+      background: radial-gradient(circle, var(--deck-accent) 0%, transparent 72%);
+      opacity: calc(var(--deck-level) * 0.28);
+      pointer-events: none;
+      transition: opacity 0.12s linear;
+      z-index: 0;
+    }
+    .vinyl-disc {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background:
+        repeating-radial-gradient(circle, rgba(255,255,255,0.05) 0 1px, rgba(0,0,0,0.24) 1px 4px),
+        radial-gradient(circle, #181c26 0%, #090c12 72%, #151923 100%);
+      box-shadow: inset 0 0 0 3px #242c3e;
+      animation: vinylSpin 2.4s linear infinite;
+      animation-play-state: paused;
+      will-change: transform;
+      z-index: 1;
+    }
+    .turntable[data-state="playing"] .vinyl-disc { animation-play-state: running; }
+    .vinyl-cue {
+      position: absolute; inset: 5%; border-radius: 50%;
+      border: 2px dashed rgba(255, 255, 255, 0.32);
+      -webkit-mask-image: conic-gradient(#000 0 38deg, transparent 38deg 180deg, #000 180deg 218deg, transparent 218deg 360deg);
+      mask-image: conic-gradient(#000 0 38deg, transparent 38deg 180deg, #000 180deg 218deg, transparent 218deg 360deg);
+    }
+    .vinyl-ring-label {
+      position: absolute; inset: 16%; border-radius: 50%;
+      border: 2px solid var(--deck-accent-soft);
+      background: conic-gradient(var(--deck-accent-soft) 0 22deg, transparent 22deg 180deg, var(--deck-accent-soft) 180deg 202deg, transparent 202deg 360deg);
+    }
+    .vinyl-sheen {
+      position: absolute; inset: 0; border-radius: 50%;
+      background: conic-gradient(
+        from -30deg,
+        transparent 0deg 35deg,
+        rgba(255,255,255,0.12) 55deg 72deg,
+        transparent 95deg 215deg,
+        rgba(255,255,255,0.08) 235deg 252deg,
+        transparent 275deg 360deg
+      );
+      pointer-events: none;
+      z-index: 2;
+    }
+    .vinyl-center {
+      position: absolute; top: 50%; left: 50%; width: 62%;
+      min-width: 200px; min-height: 200px; aspect-ratio: 1 / 1;
+      transform: translate(-50%, -50%); border-radius: 50%; overflow: hidden;
+      -webkit-clip-path: circle(50% at 50% 50%); clip-path: circle(50% at 50% 50%);
+      isolation: isolate; background: #000;
+      box-shadow: 0 0 0 3px #0b0e14, 0 0 0 5px var(--deck-accent);
+      z-index: 3; transition: width 0.25s ease, border-radius 0.25s ease;
+    }
+    .vinyl-center iframe, .vinyl-center > div {
+      position: absolute; top: 50%; left: 50%; height: 100%; width: 177.78%;
+      transform: translate(-50%, -50%); border: 0;
+    }
+    .turntable.is-fit .vinyl-center {
+      width: 100%; height: auto; aspect-ratio: 16 / 9;
+      min-width: 200px; min-height: 200px; border-radius: 12px;
+      -webkit-clip-path: none; clip-path: none;
+    }
+    .turntable.is-fit .vinyl-center iframe, .turntable.is-fit .vinyl-center > div { width: 100%; height: 100%; }
+    .turntable.is-fit .vinyl-tonearm { opacity: 0.15; }
+    .no-api-placeholder {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 18px;
+      text-align: center;
+      background: radial-gradient(circle at 50% 35%, rgba(255,255,255,0.08), #090c12 72%);
+      color: var(--text);
+    }
+    .no-api-placeholder strong { font-size: 0.86rem; line-height: 1.25; }
+    .no-api-placeholder span { font-size: 0.7rem; color: var(--text-muted); font-family: var(--mono); }
+    .no-api-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 2px; }
+    .vinyl-tonearm {
+      position: absolute; top: 6%; right: 4%; width: 6px; height: 44%;
+      transform: translate(50%, 0) rotate(-4deg); transform-origin: center top;
+      background: linear-gradient(90deg, #64748b, #e2e8f0, #475569); border-radius: 3px;
+      transition: transform 0.45s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+      pointer-events: none; z-index: 4; box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+    }
+    .vinyl-tonearm::before {
+      content: ""; position: absolute; top: -11px; left: 50%; width: 22px; height: 22px;
+      transform: translateX(-50%); border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #cbd5e1, #334155 70%, #0f172a); border: 2px solid #1e293b;
+    }
+    .vinyl-tonearm::after {
+      content: ""; position: absolute; bottom: -8px; left: 50%; width: 12px; height: 18px;
+      transform: translateX(-50%) rotate(16deg); border-radius: 2px;
+      background: var(--deck-accent); box-shadow: 0 0 8px var(--deck-accent);
+    }
+    .turntable[data-state="playing"] .vinyl-tonearm,
+    .turntable[data-state="buffering"] .vinyl-tonearm,
+    .turntable[data-state="paused"] .vinyl-tonearm { transform: translate(50%, 0) rotate(11deg); }
+
+    @keyframes vinylSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) {
+      .vinyl-disc { animation: none !important; }
+      .vinyl-tonearm, .vinyl-center { transition: none !important; }
+    }
+
+    .seek-row { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 0.74rem; color: var(--text-muted); }
+    .seek-row input[type="range"] { flex: 1; }
+    .gain-row { display: flex; align-items: center; gap: 8px; font-size: 0.72rem; color: var(--text-muted); }
+    .gain-track { flex: 1; height: 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; }
+    .gain-fill { height: 100%; width: 0%; transition: width 0.08s linear; }
+    .gain-fill-a { background: linear-gradient(90deg, #008ca3, var(--deck-a)); }
+    .gain-fill-b { background: linear-gradient(90deg, #a81c6d, var(--deck-b)); }
+    .deck-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+    .deck-controls-left { display: flex; flex-wrap: wrap; gap: 6px; }
+
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; height: 8px; border-radius: 999px;
+      background: var(--bg); border: 1px solid var(--border); cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 18px; height: 18px;
+      border-radius: 50%; background: var(--text); border: 2px solid var(--bg);
+    }
+    input[type="range"].crossfader {
+      height: 14px;
+      background: linear-gradient(90deg, rgba(0,229,255,0.45), #1e293b 50%, rgba(255,46,166,0.45));
+    }
+    input[type="range"].crossfader::-webkit-slider-thumb {
+      width: 28px; height: 32px; border-radius: 8px; background: #f8fafc; border: 2px solid var(--bg);
+    }
+
+    /* =====================================================================
+       5. MIXER CENTRALE, PLAYLIST & AGGIUNGI
+       ===================================================================== */
+    .mixer-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; align-items: center; }
+    .xfade-labels { display: flex; justify-content: space-between; font-size: 0.78rem; font-family: var(--mono); margin-bottom: 6px; }
+    .xfade-options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 0.78rem; color: var(--text-muted); }
+    .params-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .param-box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+    .param-head { display: flex; justify-content: space-between; font-size: 0.74rem; color: var(--text-muted); }
+    .param-head strong { color: var(--text); font-family: var(--mono); }
+
+    .playlist-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .toolbar-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .playlist-scroll { max-height: 480px; overflow-y: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
+    .track-row {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 10px; border-bottom: 1px solid rgba(255,255,255,0.06); border-left: 3px solid transparent;
+    }
+    .track-row:last-child { border-bottom: 0; }
+    .track-row:hover { background: rgba(255,255,255,0.03); }
+    .track-row.is-playing-a { background: rgba(0,229,255,0.09); border-left-color: var(--deck-a); }
+    .track-row.is-playing-b { background: rgba(255,46,166,0.09); border-left-color: var(--deck-b); }
+    .track-row.is-next { border-left-color: var(--ok); }
+    .track-row.is-error { background: rgba(248,113,113,0.08); border-left-color: var(--err); }
+    .track-row.drag-over { border-top: 2px solid var(--deck-a); }
+    .track-main { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 220px; }
+    .track-num { width: 24px; text-align: right; font-family: var(--mono); font-size: 0.74rem; color: var(--text-muted); flex-shrink: 0; }
+    .track-info { min-width: 0; flex: 1; }
+    .track-title-btn {
+      background: none; border: 0; padding: 0; text-align: left; font-weight: 600; font-size: 0.88rem;
+      color: var(--text); cursor: pointer; display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .track-title-btn:hover { color: var(--deck-a); }
+    .track-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; font-size: 0.7rem; font-family: var(--mono); color: var(--text-muted); }
+    .track-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+    .btn-ytm {
+      display: inline-flex; align-items: center; gap: 4px;
+      min-height: 34px; padding: 0 9px; border-radius: var(--radius-sm);
+      border: 1px solid rgba(255, 46, 166, 0.45); background: rgba(255, 46, 166, 0.12);
+      color: #ff8bc9; font-size: 0.72rem; font-weight: 700; text-decoration: none; white-space: nowrap;
+    }
+    .btn-ytm:hover { background: rgba(255, 46, 166, 0.24); }
+
+    .search-results { display: flex; flex-direction: column; gap: 6px; }
+    .search-result-item {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 10px;
+    }
+    .search-result-meta { display: block; font-size: 0.72rem; color: var(--text-muted); font-family: var(--mono); margin-top: 2px; }
+    .progress-wrap { height: 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; }
+    .progress-fill { height: 100%; width: 0%; background: var(--deck-a); transition: width 0.15s ease; }
+
+    /* =====================================================================
+       6. MODALI, TOAST & STAMPA A4
+       ===================================================================== */
+    .toast-bar {
+      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 80;
+      max-width: min(94vw, 680px); background: #1a233b; border: 1px solid var(--border-strong);
+      border-radius: var(--radius); padding: 10px 14px; font-size: 0.84rem;
+      display: flex; align-items: center; gap: 10px; box-shadow: 0 12px 32px rgba(0,0,0,0.55);
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60; background: rgba(5,8,17,0.8);
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-card {
+      width: min(100%, 720px); max-height: 92vh; overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius);
+      padding: 18px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal-card.modal-wide { width: min(100%, 960px); }
+    .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .modal-head h2 { margin: 0; font-size: 1.05rem; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .form-field { display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; color: var(--text-muted); }
+    .form-field.full { grid-column: 1 / -1; }
+    .form-field input, .form-field select, .form-field textarea { color: var(--text); }
+    .server-rooms-list { display: flex; flex-direction: column; gap: 6px; max-height: 220px; overflow-y: auto; }
+    .server-room-row {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    }
+
+    #print-sheet { display: none; }
+    .print-preview-wrap { background: #d8dce6; padding: 12px; border-radius: var(--radius-sm); max-height: 55vh; overflow-y: auto; }
+    .print-room-page { background: #fff; color: #111; padding: 18px 20px; border: 1px solid #ccc; margin-bottom: 12px; }
+    .print-room-page:last-child { margin-bottom: 0; }
+    .print-header { border-bottom: 2px solid #111; padding-bottom: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+    .print-header h3 { margin: 0; font-size: 1.25rem; color: #000; }
+    .print-header p { margin: 2px 0 0; font-size: 0.82rem; color: #333; }
+    .print-meta { font-size: 0.76rem; color: #222; text-align: right; font-family: var(--mono); }
+    .print-dj-notes { margin: 0 0 10px; padding: 6px 8px; background: #f5f5f5; border-left: 3px solid #111; font-size: 0.78rem; color: #222; }
+    .print-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+    .print-table th, .print-table td { border: 1px solid #ccc; padding: 5px 7px; text-align: left; vertical-align: top; color: #111; }
+    .print-table th { background: #efefef; font-weight: 700; }
+
+    @media (max-width: 960px) { .mixer-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 860px) {
+      .mobile-deck-switcher { display: flex; }
+      .decks-grid { display: block; position: relative; min-height: 510px; }
+      .deck-card { width: 100%; }
+      .deck-card.mobile-offstage {
+        position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; z-index: -1;
+      }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 400px) { .card { padding: 10px; } .turntable { width: min(100%, 296px); } }
+
+    @media print {
+      @page { size: A4; margin: 12mm; }
+      html, body { background: #fff !important; color: #111 !important; margin: 0 !important; padding: 0 !important; }
+      .app-shell, .modal-backdrop, .toast-bar, .banner, .diag-drawer, iframe { display: none !important; }
+      #print-sheet { display: block !important; width: 100% !important; }
+      #print-sheet .print-room-page { border: 0 !important; padding: 0 !important; margin: 0 !important; }
+      #print-sheet .print-room-page + .print-room-page { break-before: page; page-break-before: always; }
+      .print-table thead { display: table-header-group; }
+      .print-table tr { break-inside: avoid; page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="fileBanner" class="banner banner-warn hidden" role="alert">
+      <span>
+        <strong>Protocollo locale (<code>file://</code>):</strong> gli embed YouTube possono bloccarsi con errori 150/152/153. Avvia un server HTTP locale:
+        <code>python3 -m http.server 8080</code>
+      </span>
+      <button type="button" id="btnCopyServerCmd" class="btn btn-sm">Copia comando</button>
+    </div>
+
+    <div id="alertBanner" class="banner banner-err hidden" role="alert">
+      <span id="alertBannerText"></span>
+      <div class="toolbar-group">
+        <button type="button" id="btnEnableNoApi" class="btn btn-sm btn-warn">Modalità No-API</button>
+        <button type="button" id="btnRetryYt" class="btn btn-sm">Riprova YouTube</button>
+        <button type="button" id="btnToggleDiagBanner" class="btn btn-sm">Diagnostica</button>
+        <button type="button" id="btnAlertDismiss" class="btn btn-sm">Chiudi</button>
+      </div>
+    </div>
+
+    <header class="app-header">
+      <div class="header-inner">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">DJ</div>
+          <div>
+            <h1>YT AutoMix 80s <span style="color:var(--deck-a);">v4.2.0</span></h1>
+            <p>Picture-Disc Dual Deck • YT Queue &amp; Music • Stanze • Stampa A4</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="btnStartPause" class="btn btn-primary">Avvia Mix</button>
+          <button type="button" id="btnNextMix" class="btn">Crossfade ora ⏭</button>
+          <button type="button" id="btnStopAll" class="btn btn-danger">Stop</button>
+          <button type="button" id="btnOpenPrintTop" class="btn btn-a">Stampa A4</button>
+          <button type="button" id="btnToggleNoApi" class="btn btn-sm">No-API</button>
+          <button type="button" id="btnToggleDiag" class="btn btn-sm">Log</button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="rooms-bar" aria-label="Stanze musicali">
+      <div class="rooms-bar-inner">
+        <div id="roomsScroll" class="rooms-scroll"></div>
+        <div class="toolbar-group">
+          <button type="button" id="btnNewRoomQuick" class="btn btn-sm btn-primary">+ Nuova Stanza</button>
+          <button type="button" id="btnManageRooms" class="btn btn-sm">Gestisci Stanze</button>
+        </div>
+      </div>
+    </nav>
+
+    <main class="container">
+      <pre id="diagDrawer" class="diag-drawer hidden" aria-label="Log diagnostica YouTube"></pre>
+      <div id="ariaLive" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+      <div id="iosNotice" class="banner banner-info hidden" role="status">
+        <span><strong>Nota mobile / iOS:</strong> Safari blocca <code>setVolume()</code> da JS sugli iframe YouTube. Usa i tasti volume del dispositivo; il crossfade esegue comunque uno switch pulito.</span>
+      </div>
+
+      <div class="mobile-deck-switcher" role="tablist" aria-label="Seleziona deck visibile">
+        <button type="button" data-deck-view="A" class="is-active" role="tab">Deck A (Ciano)</button>
+        <button type="button" data-deck-view="B" role="tab">Deck B (Magenta)</button>
+      </div>
+
+      <section class="decks-stage" aria-label="Giradischi Dual Deck">
+        <div class="decks-grid">
+          <!-- DECK A -->
+          <article id="deckCardA" class="card deck-card deck-a" aria-label="Deck A">
+            <div class="deck-head">
+              <div class="toolbar-group">
+                <span class="badge badge-a">DECK A</span>
+                <span id="stateA" class="badge">idle</span>
+                <span id="fbA" class="badge badge-warn hidden">Fallback</span>
+              </div>
+              <div class="toolbar-group">
+                <span id="numA" class="badge">—</span>
+                <button type="button" id="btnFitA" class="btn btn-sm">Intero</button>
+              </div>
+            </div>
+            <div class="deck-title-box">
+              <h2 id="titleA" class="deck-title">Nessun brano caricato</h2>
+              <p id="metaA" class="deck-meta">—</p>
+            </div>
+            <div class="turntable deck-a" id="turntableA" data-state="idle">
+              <div class="vinyl-disc" aria-hidden="true">
+                <div class="vinyl-cue"></div>
+                <div class="vinyl-ring-label"></div>
+              </div>
+              <div class="vinyl-sheen" aria-hidden="true"></div>
+              <div class="vinyl-center"><div id="playerA"></div></div>
+              <div class="vinyl-tonearm" aria-hidden="true"></div>
+            </div>
+            <div class="seek-row">
+              <span id="curA">0:00</span>
+              <input type="range" id="seekA" min="0" max="1000" value="0" aria-label="Posizione Deck A" />
+              <span id="durA">0:00</span>
+            </div>
+            <div class="gain-row">
+              <span>Livello</span>
+              <div class="gain-track"><div id="gainBarA" class="gain-fill gain-fill-a"></div></div>
+              <strong id="gainPctA" class="mono" style="width:36px;text-align:right;color:var(--deck-a);">100%</strong>
+            </div>
+            <div class="deck-controls">
+              <div class="deck-controls-left">
+                <button type="button" id="playA" class="btn btn-sm btn-a">Play / Pausa</button>
+                <button type="button" id="backA" class="btn btn-sm">-10s</button>
+                <button type="button" id="fwdA" class="btn btn-sm">+10s</button>
+                <button type="button" id="muteA" class="btn btn-sm">Mute</button>
+              </div>
+              <span id="errA" class="badge badge-err hidden"></span>
+            </div>
+          </article>
+
+          <!-- DECK B -->
+          <article id="deckCardB" class="card deck-card deck-b mobile-offstage" aria-label="Deck B">
+            <div class="deck-head">
+              <div class="toolbar-group">
+                <span class="badge badge-b">DECK B</span>
+                <span id="stateB" class="badge">idle</span>
+                <span id="fbB" class="badge badge-warn hidden">Fallback</span>
+              </div>
+              <div class="toolbar-group">
+                <span id="numB" class="badge">—</span>
+                <button type="button" id="btnFitB" class="btn btn-sm">Intero</button>
+              </div>
+            </div>
+            <div class="deck-title-box">
+              <h2 id="titleB" class="deck-title">Nessun brano caricato</h2>
+              <p id="metaB" class="deck-meta">—</p>
+            </div>
+            <div class="turntable deck-b" id="turntableB" data-state="idle">
+              <div class="vinyl-disc" aria-hidden="true">
+                <div class="vinyl-cue"></div>
+                <div class="vinyl-ring-label"></div>
+              </div>
+              <div class="vinyl-sheen" aria-hidden="true"></div>
+              <div class="vinyl-center"><div id="playerB"></div></div>
+              <div class="vinyl-tonearm" aria-hidden="true"></div>
+            </div>
+            <div class="seek-row">
+              <span id="curB">0:00</span>
+              <input type="range" id="seekB" min="0" max="1000" value="0" aria-label="Posizione Deck B" />
+              <span id="durB">0:00</span>
+            </div>
+            <div class="gain-row">
+              <span>Livello</span>
+              <div class="gain-track"><div id="gainBarB" class="gain-fill gain-fill-b"></div></div>
+              <strong id="gainPctB" class="mono" style="width:36px;text-align:right;color:var(--deck-b);">0%</strong>
+            </div>
+            <div class="deck-controls">
+              <div class="deck-controls-left">
+                <button type="button" id="playB" class="btn btn-sm btn-b">Play / Pausa</button>
+                <button type="button" id="backB" class="btn btn-sm">-10s</button>
+                <button type="button" id="fwdB" class="btn btn-sm">+10s</button>
+                <button type="button" id="muteB" class="btn btn-sm">Mute</button>
+              </div>
+              <span id="errB" class="badge badge-err hidden"></span>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- MIXER CENTRALE -->
+      <section class="card mixer-grid" aria-label="Controlli Mixer">
+        <div>
+          <div class="xfade-labels">
+            <span style="color:var(--deck-a);font-weight:700;">100% A</span>
+            <span id="xfadeReadout">Crossfader: 100% A</span>
+            <span style="color:var(--deck-b);font-weight:700;">100% B</span>
+          </div>
+          <input type="range" id="crossfader" class="crossfader" style="width:100%;" min="0" max="1" step="0.005" value="0" aria-label="Crossfader manuale" />
+          <div class="xfade-options">
+            <label style="display:inline-flex;align-items:center;gap:6px;">
+              Curva:
+              <select id="curveSelect" aria-label="Curva crossfade">
+                <option value="equalPower">Equal-Power (cos/sin)</option>
+                <option value="linear">Lineare</option>
+              </select>
+            </label>
+            <div class="toolbar-group">
+              <button type="button" id="btnAutoNext" class="btn btn-sm is-active">Auto-Next</button>
+              <button type="button" id="btnRepeat" class="btn btn-sm is-active">Ripeti</button>
+              <button type="button" id="btnShuffle" class="btn btn-sm">Shuffle</button>
+              <button type="button" id="btnMasterMute" class="btn btn-sm">Mute</button>
+            </div>
+          </div>
+        </div>
+        <div class="params-grid">
+          <div class="param-box">
+            <div class="param-head"><span>Master</span><strong id="valMaster">90%</strong></div>
+            <input type="range" id="rngMaster" min="0" max="100" value="90" aria-label="Volume Master" />
+          </div>
+          <div class="param-box">
+            <div class="param-head"><span>Crossfade</span><strong id="valFade">6s</strong></div>
+            <input type="range" id="rngFade" min="0" max="15" value="6" aria-label="Durata Crossfade" />
+          </div>
+          <div class="param-box">
+            <div class="param-head"><span>Intro Trim</span><strong id="valIntro">0s</strong></div>
+            <input type="range" id="rngIntro" min="0" max="30" value="0" aria-label="Taglio intro" />
+          </div>
+          <div class="param-box">
+            <div class="param-head"><span>Outro Trim</span><strong id="valOutro">4s</strong></div>
+            <input type="range" id="rngOutro" min="0" max="30" value="4" aria-label="Taglio outro" />
+          </div>
+        </div>
+      </section>
+
+      <!-- SCALETTA & LINK YOUTUBE / YT MUSIC -->
+      <section class="card" aria-label="Scaletta attiva">
+        <div class="playlist-toolbar">
+          <div class="toolbar-group">
+            <h2 id="activeRoomHeading" style="margin:0;font-size:1.02rem;">Scaletta</h2>
+            <span id="playlistCount" class="badge">0 brani</span>
+            <span id="netDurationBadge" class="badge badge-a">0:00 netti</span>
+          </div>
+          <div class="toolbar-group">
+            <a id="btnOpenYtQueue" class="btn btn-sm btn-primary" target="_blank" rel="noopener noreferrer">Apri coda su YouTube</a>
+            <div id="extraQueueChunks" class="toolbar-group"></div>
+            <input type="search" id="searchInput" placeholder="Filtra titolo, artista, BPM..." aria-label="Filtra scaletta" />
+            <button type="button" id="btnResetErrors" class="btn btn-sm btn-warn hidden">Azzera errori</button>
+          </div>
+        </div>
+        <div id="playlistList" class="playlist-scroll" role="list"></div>
+      </section>
+
+      <!-- AGGIUNGI / IMPORTA VIA PROXY -->
+      <section class="card" style="display:flex;flex-direction:column;gap:12px;" aria-label="Importatore brani">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <h2 style="margin:0;font-size:1rem;">Aggiungi brani (Proxy protetto • zero API Key nel client)</h2>
+            <p style="margin:2px 0 0;font-size:0.78rem;color:var(--text-muted);">
+              Incolla URL YouTube / YT Music, ID a 11 caratteri o titoli testuali risolti via <code>api/yt-search.php</code>, oppure carica un file <code>.txt</code>.
+            </p>
+          </div>
+          <div class="toolbar-group">
+            <button type="button" id="btnExportJsonQuick" class="btn btn-sm">Esporta JSON</button>
+            <button type="button" id="btnImportJsonQuick" class="btn btn-sm">Importa JSON</button>
+            <input type="file" id="importJsonFile" accept=".json,application/json" class="hidden" />
+          </div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <input type="text" id="quickAddInput" placeholder="Es: Queen Radio Ga Ga oppure https://youtu.be/..." style="flex:1;min-width:220px;" aria-label="Titolo o URL YouTube" />
+          <button type="button" id="btnQuickAdd" class="btn btn-primary">Cerca / Aggiungi</button>
+        </div>
+        <div id="searchResultsBox" class="search-results hidden"></div>
+
+        <div>
+          <label for="bulkImportArea" style="display:block;font-size:0.78rem;color:var(--text-muted);margin-bottom:4px;">
+            Importazione elenco multiplo (una riga per brano: <code>Artista - Titolo | URL_O_ID</code>, formato <code>.txt</code> esportato dal mixer oppure solo titolo):
+          </label>
+          <textarea id="bulkImportArea" placeholder="Queen - Radio Ga Ga | azh7wM2jX6U&#10;Laura Branigan - Self Control&#10;https://music.youtube.com/watch?v=djV11Xbc914"></textarea>
+          <div class="toolbar-group" style="margin-top:8px;">
+            <button type="button" id="btnBulkImport" class="btn btn-a">Importa elenco</button>
+            <button type="button" id="btnLoadTxtFile" class="btn">Carica file .txt</button>
+            <input type="file" id="importTxtFile" accept=".txt,.m3u,.m3u8,text/plain" class="hidden" />
+            <button type="button" id="btnBulkClear" class="btn btn-sm">Svuota</button>
+            <button type="button" id="btnBulkCancel" class="btn btn-sm btn-danger hidden">Ferma</button>
+            <span id="bulkStatus" style="font-size:0.78rem;color:var(--text-muted);"></span>
+          </div>
+          <div id="bulkProgressWrap" class="progress-wrap hidden" style="margin-top:6px;">
+            <div id="bulkProgressBar" class="progress-fill"></div>
+          </div>
+        </div>
+
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <label for="sessionPinInput" style="font-size:0.78rem;color:var(--text-muted);">PIN personale (sessionStorage):</label>
+          <input type="password" id="sessionPinInput" placeholder="Opzionale" style="flex:1;min-width:140px;" />
+          <button type="button" id="btnTogglePin" class="btn btn-sm">Mostra</button>
+          <button type="button" id="btnClearPin" class="btn btn-sm btn-danger">Svuota</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODALE STANZE & SERVER -->
+  <div id="roomsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="roomsModalTitle">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2 id="roomsModalTitle">Gestisci Stanze &amp; Server tombola90</h2>
+        <button type="button" class="btn btn-sm" data-close-modal="roomsModal">Chiudi</button>
+      </div>
+      <div class="form-grid">
+        <div class="form-field"><label for="rmName">Nome stanza</label><input type="text" id="rmName" /></div>
+        <div class="form-field"><label for="rmCode">Codice (A-Z, 0-9, _, -)</label><input type="text" id="rmCode" maxlength="24" /></div>
+        <div class="form-field"><label for="rmSubtitle">Sottotitolo / Occasione</label><input type="text" id="rmSubtitle" /></div>
+        <div class="form-field"><label for="rmDate">Data evento</label><input type="date" id="rmDate" /></div>
+        <div class="form-field"><label for="rmVenue">Luogo</label><input type="text" id="rmVenue" /></div>
+        <div class="form-field"><label for="rmDjNotes">Note DJ</label><input type="text" id="rmDjNotes" /></div>
+      </div>
+      <div class="toolbar-group">
+        <button type="button" id="btnSaveRoomMeta" class="btn btn-primary">Salva metadati</button>
+        <button type="button" id="btnDupRoom" class="btn">Duplica</button>
+        <button type="button" id="btnNewRoomModal" class="btn btn-a">+ Nuova vuota</button>
+        <button type="button" id="btnDelRoom" class="btn btn-danger">Elimina</button>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:8px;">
+        <div class="toolbar-group">
+          <button type="button" id="btnServerSave" class="btn btn-primary">Salva su Server</button>
+          <button type="button" id="btnServerList" class="btn btn-a">Sfoglia Server</button>
+          <button type="button" id="btnCopyRoomLink" class="btn">Copia Link ?stanza=</button>
+          <button type="button" id="btnServerDelete" class="btn btn-danger">Elimina dal Server</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <input type="text" id="serverLoadCode" placeholder="Codice stanza da caricare" style="flex:1;min-width:180px;" />
+          <button type="button" id="btnServerLoad" class="btn">Carica</button>
+        </div>
+        <div id="serverRoomsList" class="server-rooms-list hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE MODIFICA BRANO -->
+  <div id="trackModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="trackModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="trackModalTitle">Modifica Brano</h2>
+        <button type="button" class="btn btn-sm" data-close-modal="trackModal">Chiudi</button>
+      </div>
+      <div class="form-grid">
+        <div class="form-field"><label for="edArtist">Artista</label><input type="text" id="edArtist" /></div>
+        <div class="form-field"><label for="edTitle">Titolo</label><input type="text" id="edTitle" /></div>
+        <div class="form-field"><label for="edVideoId">YouTube Video ID</label><input type="text" id="edVideoId" maxlength="11" /></div>
+        <div class="form-field"><label for="edFallbackId">Fallback ID</label><input type="text" id="edFallbackId" maxlength="11" /></div>
+        <div class="form-field"><label for="edMusicId">YT Music ID (opzionale)</label><input type="text" id="edMusicId" maxlength="11" /></div>
+        <div class="form-field"><label for="edBpm">BPM</label><input type="text" id="edBpm" /></div>
+        <div class="form-field"><label for="edStart">Inizio (sec)</label><input type="number" id="edStart" min="0" /></div>
+        <div class="form-field"><label for="edEnd">Fine (sec)</label><input type="number" id="edEnd" min="0" /></div>
+        <div class="form-field full"><label for="edNotes">Note DJ</label><input type="text" id="edNotes" /></div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="btn" data-close-modal="trackModal">Annulla</button>
+        <button type="button" id="btnSaveTrackEdit" class="btn btn-primary">Salva</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODALE STAMPA A4 -->
+  <div id="printModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="printModalTitle">
+    <div class="modal-card modal-wide">
+      <div class="modal-head">
+        <h2 id="printModalTitle">Anteprima Stampa A4 &amp; Export</h2>
+        <button type="button" class="btn btn-sm" data-close-modal="printModal">Chiudi</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:0.8rem;">
+        <label><input type="radio" name="printScope" value="active" checked /> Solo stanza attiva</label>
+        <label><input type="radio" name="printScope" value="all" /> Tutte le stanze</label>
+      </div>
+      <div id="printPreviewWrap" class="print-preview-wrap"></div>
+      <div class="toolbar-group" style="justify-content:space-between;">
+        <div class="toolbar-group">
+          <button type="button" id="btnDoPrint" class="btn btn-primary">Stampa / PDF</button>
+          <button type="button" id="btnDlTxt" class="btn">Scarica TXT</button>
+          <button type="button" id="btnDlCsv" class="btn">Scarica CSV</button>
+        </div>
+        <div class="toolbar-group">
+          <button type="button" id="btnExportRoomJson" class="btn btn-sm">JSON Stanza</button>
+          <button type="button" id="btnExportAllJson" class="btn btn-sm btn-a">JSON Tutto</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast-bar hidden" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button type="button" id="toastAction" class="btn btn-sm btn-a hidden"></button>
+    <button type="button" id="toastClose" class="btn btn-sm" aria-label="Chiudi">✕</button>
+  </div>
+
+  <!-- Foglio di stampa fisico -->
+  <div id="print-sheet" aria-hidden="true"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'yt_automix_v4';
+      const PIN_KEY = 'yt_automix_pin';
+      const YT_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+      const ROOM_CODE_RE = /^[A-Z0-9_-]{3,24}$/;
+      const MAX_TXT_BYTES = 2 * 1024 * 1024;
+      const IS_HTTP = location.protocol === 'http:' || location.protocol === 'https:';
+      const IS_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+      const DEFAULT_TRACKS_80 = [
+        { artist: 'Michael Jackson', title: 'Billie Jean', videoId: 'Zi_XLOBDo_Y', fallbackId: 'Kr4EQDVETuA', musicId: 'Kr4EQDVETuA', bpm: '117', durationSec: 296 },
+        { artist: 'a-ha', title: 'Take on Me', videoId: 'djV11Xbc914', bpm: '169', durationSec: 244 },
+        { artist: 'Queen', title: 'Another One Bites The Dust', videoId: 'rY0WxgSXdEE', fallbackId: 'NVIbCvfkO3E', bpm: '110', durationSec: 219 },
+        { artist: 'Michael Jackson', title: 'Beat It', videoId: 'oRdxUFDoQe0', fallbackId: 'kOn-HdEg6AQ', musicId: 'kOn-HdEg6AQ', bpm: '139', durationSec: 299 },
+        { artist: 'Eurythmics', title: 'Sweet Dreams (Are Made of This)', videoId: 'qeMFqkcPYcg', fallbackId: 'ozSe_W2C86g', musicId: 'ozSe_W2C86g', bpm: '125', durationSec: 215 },
+        { artist: 'Whitney Houston', title: 'I Wanna Dance with Somebody (Who Loves Me)', videoId: 'eH3giaIzONA', fallbackId: 'id2-K3daNRQ', musicId: 'id2-K3daNRQ', bpm: '119', durationSec: 315 },
+        { artist: 'Cyndi Lauper', title: 'Girls Just Want to Have Fun', videoId: 'PIb6AZdTr-A', bpm: '120', durationSec: 267 },
+        { artist: 'Michael Jackson', title: 'Smooth Criminal', videoId: 'sFvENQBc-F8', fallbackId: 'h_D3VFfhvs4', musicId: 'sFvENQBc-F8', bpm: '118', durationSec: 251 },
+        { artist: 'Wham!', title: 'Wake Me Up Before You Go-Go', videoId: 'pIgZ7gMze7A', fallbackId: '17t7SEsoKfE', musicId: '17t7SEsoKfE', bpm: '163', durationSec: 234 },
+        { artist: 'Rick Astley', title: 'Never Gonna Give You Up', videoId: 'dQw4w9WgXcQ', fallbackId: '3BFTio5296w', musicId: '3BFTio5296w', bpm: '113', durationSec: 214 },
+        { artist: 'Soft Cell', title: 'Tainted Love', videoId: 'XZVpR3Pk-r8', fallbackId: 'W_8tykUcUcQ', musicId: 'W_8tykUcUcQ', bpm: '145', durationSec: 181 },
+        { artist: 'Michael Jackson', title: 'Thriller', videoId: '4V90AmXnguw', fallbackId: 'sOnqjkJTMaA', musicId: '4V90AmXnguw', bpm: '118', durationSec: 202 },
+        { artist: 'Kenny Loggins', title: 'Footloose', videoId: 'ltrMfT4Qz5Y', bpm: '174', durationSec: 176 },
+        { artist: 'Earth, Wind & Fire', title: "Let's Groove", videoId: 'Lrle0x_DHBM', fallbackId: 'ULnyvnFgvHo', musicId: 'ULnyvnFgvHo', bpm: '125', durationSec: 236 },
+        { artist: 'Michael Jackson', title: 'The Way You Make Me Feel', videoId: 'fV0YrJiV-wQ', fallbackId: '30NyTWS8GZw', musicId: 'fV0YrJiV-wQ', bpm: '114', durationSec: 298 },
+        { artist: 'Michael Sembello', title: 'Maniac', videoId: 'wh4ktk93lEQ', fallbackId: '324it5DKoXU', musicId: 'wh4ktk93lEQ', bpm: '159', durationSec: 245 },
+        { artist: 'ABBA', title: 'Lay All Your Love On Me', videoId: 'ulZQTrV8QlQ', fallbackId: 'kmXN8w0Dkxw', musicId: 'ulZQTrV8QlQ', bpm: '133', durationSec: 281 },
+        { artist: 'Madonna', title: 'La Isla Bonita', videoId: 'zpzdgmqIHOQ', fallbackId: 'NpuzR5PRfy0', musicId: 'NpuzR5PRfy0', bpm: '100', durationSec: 242 },
+        { artist: 'Modern Talking', title: 'Cheri Cheri Lady', videoId: 'eNvUS-6PTbs', fallbackId: 'lyWqQ4KzlzQ', musicId: 'lyWqQ4KzlzQ', bpm: '114', durationSec: 198 },
+        { artist: 'The Human League', title: "Don't You Want Me", videoId: 'uPudE8nDog0', fallbackId: 'dcZjXy-_Fcc', musicId: 'dcZjXy-_Fcc', bpm: '118', durationSec: 207 }
+      ];
+
+      const ERROR_MESSAGES = {
+        2: 'Parametro non valido.', 5: 'Errore HTML5 player.',
+        100: 'Video rimosso o privato.', 101: 'Embed disabilitato.',
+        150: 'Embed bloccato per copyright/territorio.', 152: 'Embed non consentito.',
+        153: 'Referrer non valido (serve http/https).'
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      const state = {
+        version: 4,
+        activeRoomId: null,
+        rooms: [],
+        settings: {
+          crossfadeSec: 6, curve: 'equalPower', introTrim: 0, outroTrim: 4,
+          autoNext: true, repeat: true, shuffle: false, masterVol: 90, masterMuted: false,
+          noApiMode: false,
+          searchEndpoint: 'api/yt-search.php', roomsEndpoint: 'api/stanze.php'
+        },
+        printScope: 'active',
+        apiLoaded: false, apiLoading: false, apiRetries: 0, apiTimeoutId: null, apiStartMs: 0,
+        players: { A: null, B: null }, ready: { A: false, B: false }, muted: { A: false, B: false },
+        deckState: { A: 'idle', B: 'idle' }, deckTrackUid: { A: null, B: null }, deckUsingFallback: { A: false, B: false },
+        lastSentVol: { A: -1, B: -1 },
+        crossfader: 0, activeDeck: 'A', nextTrackUid: null, mixActive: false,
+        transitionToken: 0, transition: null, rafId: null, draggingSeek: { A: false, B: false },
+        consecutiveErrors: 0, healthyPlaySince: null,
+        searchQuery: '', editingTrackUid: null, dragSrcUid: null,
+        bulkAbort: false, bulkRunning: false, toastTimer: null,
+        diagLogs: []
+      };
+
+      function diag(level, msg, extra = null) {
+        const ts = new Date().toISOString().split('T')[1].slice(0, 12);
+        const line = `[${ts}] [${level}] ${msg}` + (extra !== null ? ` ${JSON.stringify(extra)}` : '');
+        state.diagLogs.push(line);
+        if (state.diagLogs.length > 160) state.diagLogs.shift();
+        const el = $('diagDrawer');
+        if (el) {
+          el.textContent = state.diagLogs.join('\n');
+          el.scrollTop = el.scrollHeight;
+        }
+      }
+
+      /* =====================================================================
+         UTILITY VALIDAZIONE, PARSING & SICUREZZA
+         ===================================================================== */
+      function uid() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); }
+      function getValidYtId(raw) { const s = String(raw || '').trim(); return YT_ID_RE.test(s) ? s : null; }
+      function looksLikeBareYtId(raw) {
+        const s = String(raw || '').trim();
+        if (!YT_ID_RE.test(s)) return false;
+        return /[0-9_-]/.test(s) || /[a-z][A-Z]/.test(s);
+      }
+      function normalizeCode(raw) { const c = String(raw || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24); return ROOM_CODE_RE.test(c) ? c : ''; }
+      function fmtTime(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return '0:00';
+        const s = Math.floor(sec); const m = Math.floor(s / 60); const r = s % 60;
+        return `${m}:${String(r).padStart(2, '0')}`;
+      }
+      function extractYtId(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return null;
+        if (YT_ID_RE.test(s)) return s;
+        try {
+          const u = new URL(s); const host = u.hostname.replace(/^www\./, '').toLowerCase();
+          if (host === 'youtu.be') return getValidYtId(u.pathname.split('/').filter(Boolean)[0]);
+          if (host.endsWith('youtube.com')) {
+            const v = getValidYtId(u.searchParams.get('v'));
+            if (v) return v;
+            const p = u.pathname.split('/').filter(Boolean);
+            if (['embed', 'shorts', 'live'].includes(p[0])) return getValidYtId(p[1]);
+          }
+        } catch (_) {
+          const m = s.match(/(?:v=|youtu\.be\/|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/);
+          return m ? m[1] : null;
+        }
+        return null;
+      }
+      function buildParsedTrack(rawLabel, videoId) {
+        const label = String(rawLabel || '').replace(/^\d+[\.\)]\s+/, '').trim();
+        if (!label) return { videoId, artist: '', title: `YouTube (${videoId})` };
+        const split = label.split(/\s+[—–-]\s+/);
+        if (split.length >= 2) {
+          return { videoId, artist: split[0].trim(), title: split.slice(1).join(' - ').trim() };
+        }
+        return { videoId, artist: '', title: label };
+      }
+      function parseImportLine(rawLine) {
+        const line = String(rawLine || '').trim();
+        if (!line || line.startsWith('#') || line.startsWith('//') || /^===.*===$/.test(line)) return null;
+        if (line.includes('|')) {
+          const parts = line.split('|').map(p => p.trim()).filter(Boolean);
+          const idPart = parts.find(p => /^https?:\/\//i.test(p) ? Boolean(extractYtId(p)) : looksLikeBareYtId(p));
+          if (idPart) {
+            const id = extractYtId(idPart);
+            const label = parts.find(p => p !== idPart) || '';
+            return buildParsedTrack(label, id);
+          }
+        }
+        const trailingMatch = line.match(/^(?:(?:\d+[\.\)]\s*)+)?(.+?)\s+[—–-]\s+(https?:\/\/\S+|[A-Za-z0-9_-]{11})$/);
+        if (trailingMatch) {
+          const cand = trailingMatch[2].trim();
+          const id = /^https?:\/\//i.test(cand) ? extractYtId(cand) : (looksLikeBareYtId(cand) ? cand : null);
+          if (id) return buildParsedTrack(trailingMatch[1].trim(), id);
+        }
+        if (/^https?:\/\//i.test(line)) {
+          const id = extractYtId(line);
+          return id ? buildParsedTrack('', id) : { query: line };
+        }
+        if (looksLikeBareYtId(line)) return buildParsedTrack('', line);
+        const cleanedQuery = line.replace(/^\d+[\.\)]\s+/, '').trim();
+        return cleanedQuery ? { query: cleanedQuery } : null;
+      }
+
+      function csvSafe(val) {
+        const s = String(val ?? '');
+        const guarded = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+        return `"${guarded.replace(/"/g, '""')}"`;
+      }
+      function normalizeTrack(t) {
+        const vid = getValidYtId(t?.videoId);
+        if (!vid) return null;
+        return {
+          uid: t.uid || uid(),
+          artist: String(t.artist || '').trim(),
+          title: String(t.title || `YouTube (${vid})`).trim(),
+          videoId: vid,
+          fallbackId: getValidYtId(t.fallbackId) || '',
+          musicId: getValidYtId(t.musicId) || '',
+          durationSec: Number.isFinite(Number(t.durationSec)) ? Math.max(0, Number(t.durationSec)) : 0,
+          startSec: t.startSec !== null && t.startSec !== '' && Number.isFinite(Number(t.startSec)) ? Math.max(0, Number(t.startSec)) : null,
+          endSec: t.endSec !== null && t.endSec !== '' && Number.isFinite(Number(t.endSec)) ? Math.max(0, Number(t.endSec)) : null,
+          bpm: String(t.bpm || '').trim(),
+          notes: String(t.notes || '').trim(),
+          error: null, errorCode: null, fallbackTried: false
+        };
+      }
+      function displayTrack(t) { return t ? (t.artist ? `${t.artist} — ${t.title}` : t.title) : 'Nessun brano'; }
+      function activeRoom() { return state.rooms.find(r => r.id === state.activeRoomId) || state.rooms[0]; }
+      function activeTracks() { return activeRoom()?.tracks || []; }
+      function findTrack(tUid) { return activeTracks().find(t => t.uid === tUid) || null; }
+      function findTrackIdx(tUid) { return activeTracks().findIndex(t => t.uid === tUid); }
+      function other(d) { return d === 'A' ? 'B' : 'A'; }
+      function effStart(t) { return t && t.startSec !== null ? t.startSec : state.settings.introTrim; }
+      function markRoomDirty(r = activeRoom()) { if (r) { r.dirty = true; r.updatedAt = new Date().toISOString(); } }
+
+      function calcNetDuration(room) {
+        if (!room || !room.tracks.length) return 0;
+        let tot = 0;
+        room.tracks.forEach((t, i) => {
+          const base = t.durationSec > 0 ? t.durationSec : 210;
+          const s = t.startSec !== null ? t.startSec : state.settings.introTrim;
+          const e = (t.endSec !== null && t.endSec > 0) ? Math.min(t.endSec, base) : Math.max(s, base - state.settings.outroTrim);
+          const span = Math.max(0, e - s);
+          tot += span;
+          if (i < room.tracks.length - 1) tot = Math.max(0, tot - Math.min(span, state.settings.crossfadeSec));
+        });
+        return Math.round(tot);
+      }
+
+      function showToast(text, actionLabel = null, onAction = null, ms = 4800) {
+        clearTimeout(state.toastTimer);
+        $('toastText').textContent = text;
+        const btn = $('toastAction');
+        if (actionLabel && typeof onAction === 'function') {
+          btn.textContent = actionLabel; btn.classList.remove('hidden');
+          btn.onclick = () => { onAction(); $('toast').classList.add('hidden'); };
+        } else { btn.classList.add('hidden'); btn.onclick = null; }
+        $('toast').classList.remove('hidden');
+        if (ms > 0) state.toastTimer = setTimeout(() => $('toast').classList.add('hidden'), ms);
+      }
+      function showAlert(txt, retry = false) {
+        $('alertBannerText').textContent = txt;
+        $('btnRetryYt').classList.toggle('hidden', !retry);
+        $('alertBanner').classList.remove('hidden');
+      }
+      function hideAlert() { $('alertBanner').classList.add('hidden'); }
+      function announce(msg) { const el = $('ariaLive'); el.textContent = ''; setTimeout(() => { el.textContent = msg; }, 20); }
+
+      /* =====================================================================
+         PERSISTENZA LOCALSTORAGE v4 & MIGRAZIONE
+         ===================================================================== */
+      function createDefaultRoom() {
+        return {
+          id: uid(), code: 'TOP20-80', name: "Top 20 Dance '80",
+          subtitle: 'Classici dance, post-disco e synth-pop anni 80',
+          eventDate: '', venue: '', djNotes: '',
+          tracks: DEFAULT_TRACKS_80.map(normalizeTrack),
+          updatedAt: new Date().toISOString(), syncedAt: null, dirty: false
+        };
+      }
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            version: 4, activeRoomId: state.activeRoomId, settings: state.settings,
+            rooms: state.rooms.map(r => ({
+              id: r.id, code: r.code, name: r.name, subtitle: r.subtitle || '',
+              eventDate: r.eventDate || '', venue: r.venue || '', djNotes: r.djNotes || '',
+              updatedAt: r.updatedAt, syncedAt: r.syncedAt, dirty: Boolean(r.dirty),
+              tracks: r.tracks.map(t => ({
+                uid: t.uid, artist: t.artist, title: t.title, videoId: t.videoId,
+                fallbackId: t.fallbackId, musicId: t.musicId, durationSec: t.durationSec,
+                startSec: t.startSec, endSec: t.endSec, bpm: t.bpm, notes: t.notes
+              }))
+            }))
+          }));
+        } catch (_) {}
+      }
+      function loadState() {
+        let loaded = false;
+        for (const k of [STORAGE_KEY, 'yt_automix_v3', 'yt_automix_80s_v2']) {
+          try {
+            const raw = localStorage.getItem(k); if (!raw) continue;
+            const p = JSON.parse(raw);
+            if (Array.isArray(p.rooms) && p.rooms.length) {
+              state.rooms = p.rooms.map(r => ({
+                id: r.id || uid(), code: normalizeCode(r.code) || 'STANZA',
+                name: String(r.name || 'Stanza'), subtitle: String(r.subtitle || ''),
+                eventDate: String(r.eventDate || ''), venue: String(r.venue || ''), djNotes: String(r.djNotes || ''),
+                updatedAt: r.updatedAt || new Date().toISOString(), syncedAt: r.syncedAt || null, dirty: Boolean(r.dirty),
+                tracks: Array.isArray(r.tracks) ? r.tracks.map(normalizeTrack).filter(Boolean) : []
+              }));
+              if (p.settings) state.settings = { ...state.settings, ...p.settings };
+              state.activeRoomId = state.rooms.some(r => r.id === p.activeRoomId) ? p.activeRoomId : state.rooms[0].id;
+              loaded = true; break;
+            }
+          } catch (_) {}
+        }
+        if (!loaded) { const d = createDefaultRoom(); state.rooms = [d]; state.activeRoomId = d.id; }
+        saveState();
+      }
+
+      /* =====================================================================
+         CODA YOUTUBE (CHUNK 50) & ICONA YT MUSIC
+         ===================================================================== */
+      function updateYouTubeQueueLinks(tracks) {
+        const anchor = $('btnOpenYtQueue');
+        const extra = $('extraQueueChunks');
+        extra.textContent = '';
+
+        const uniqueIds = [];
+        const seen = new Set();
+        tracks.forEach(t => {
+          const id = getValidYtId(t.videoId);
+          if (id && !seen.has(id)) { seen.add(id); uniqueIds.push(id); }
+        });
+
+        if (!uniqueIds.length) {
+          anchor.removeAttribute('href');
+          anchor.setAttribute('aria-disabled', 'true');
+          anchor.setAttribute('tabindex', '-1');
+          anchor.classList.add('is-disabled');
+          anchor.textContent = 'Apri coda su YouTube';
+          return;
+        }
+
+        const firstChunk = uniqueIds.slice(0, 50);
+        anchor.href = `https://www.youtube.com/watch_videos?video_ids=${firstChunk.join(',')}`;
+        anchor.removeAttribute('aria-disabled');
+        anchor.removeAttribute('tabindex');
+        anchor.classList.remove('is-disabled');
+        anchor.textContent = uniqueIds.length > 50 ? 'Coda 1–50 su YT' : `Apri coda su YouTube (${firstChunk.length})`;
+
+        for (let start = 50; start < uniqueIds.length; start += 50) {
+          const chunk = uniqueIds.slice(start, start + 50);
+          const a = document.createElement('a');
+          a.href = `https://www.youtube.com/watch_videos?video_ids=${chunk.join(',')}`;
+          a.target = '_blank'; a.rel = 'noopener noreferrer';
+          a.className = 'btn btn-sm btn-a';
+          a.textContent = `Coda ${start + 1}–${start + chunk.length}`;
+          extra.appendChild(a);
+        }
+      }
+
+      function createYtMusicLink(track) {
+        const id = getValidYtId(track.musicId) || getValidYtId(track.videoId);
+        if (!id) return null;
+        const a = document.createElement('a');
+        a.href = `https://music.youtube.com/watch?v=${id}`;
+        a.target = '_blank'; a.rel = 'noopener noreferrer'; a.draggable = false;
+        a.className = 'btn-ytm';
+        a.title = 'Apri traccia su YouTube Music';
+        a.setAttribute('aria-label', `Apri ${track.title} su YouTube Music`);
+        a.textContent = 'YT Music';
+        ['click', 'pointerdown', 'dragstart'].forEach(ev => a.addEventListener(ev, e => e.stopPropagation()));
+        return a;
+      }
+
+      /* =====================================================================
+         PROXY PHP (api/yt-search.php & api/stanze.php)
+         ===================================================================== */
+      function getPin() { return sessionStorage.getItem(PIN_KEY) || $('sessionPinInput').value.trim(); }
+      async function postJsonSafe(endpoint, bodyObj) {
+        const res = await fetch(endpoint, {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(bodyObj)
+        });
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        const text = await res.text();
+        if (!ct.includes('application/json')) throw new Error('Proxy PHP non attivo o blocco anti-bot. Usa URL/ID YouTube diretti.');
+        let data = {};
+        try { data = JSON.parse(text); } catch (_) { throw new Error('JSON non valido dal server.'); }
+        if (!res.ok) { const e = new Error(data.error || `HTTP ${res.status}`); e.status = res.status; throw e; }
+        return data;
+      }
+
+      /* =====================================================================
+         YOUTUBE IFRAME API, NO-API FALLBACK & GIRADISCHI SYNC
+         ===================================================================== */
+      function syncTurntableState(deck, st) {
+        const el = $(deck === 'A' ? 'turntableA' : 'turntableB');
+        if (el) el.dataset.state = st;
+        const badge = $(`state${deck}`);
+        if (badge) {
+          badge.textContent = st;
+          badge.className = 'badge';
+          if (st === 'playing') badge.classList.add('badge-ok');
+          else if (st === 'buffering' || st === 'loading') badge.classList.add('badge-warn');
+          else if (st === 'no-api') badge.classList.add('badge-warn');
+          else if (st === 'error') badge.classList.add('badge-err');
+          else if (st === 'cued') badge.classList.add(deck === 'A' ? 'badge-a' : 'badge-b');
+        }
+        state.deckState[deck] = st;
+      }
+
+      function renderNoApiPlaceholder(deck, track) {
+        const wrap = $(deck === 'A' ? 'turntableA' : 'turntableB')?.querySelector('.vinyl-center');
+        if (!wrap) return;
+        wrap.textContent = '';
+        const box = document.createElement('div');
+        box.className = 'no-api-placeholder';
+
+        const st = document.createElement('strong');
+        st.textContent = track ? displayTrack(track) : `Deck ${deck} — No-API`;
+        box.appendChild(st);
+
+        const sub = document.createElement('span');
+        sub.textContent = track ? `ID: ${track.videoId}` : 'Embed disattivato';
+        box.appendChild(sub);
+
+        if (track) {
+          const links = document.createElement('div');
+          links.className = 'no-api-links';
+
+          const ytLink = document.createElement('a');
+          ytLink.href = `https://www.youtube.com/watch?v=${track.videoId}`;
+          ytLink.target = '_blank';
+          ytLink.rel = 'noopener noreferrer';
+          ytLink.className = 'btn btn-sm btn-primary';
+          ytLink.textContent = 'YouTube';
+          links.appendChild(ytLink);
+
+          const ytmId = getValidYtId(track.musicId) || track.videoId;
+          const ytmLink = document.createElement('a');
+          ytmLink.href = `https://music.youtube.com/watch?v=${ytmId}`;
+          ytmLink.target = '_blank';
+          ytmLink.rel = 'noopener noreferrer';
+          ytmLink.className = 'btn-ytm';
+          ytmLink.textContent = 'YT Music';
+          links.appendChild(ytmLink);
+
+          box.appendChild(links);
+        }
+        wrap.appendChild(box);
+      }
+
+      function destroyPlayers() {
+        ['A', 'B'].forEach(d => {
+          try { state.players[d]?.destroy?.(); } catch (_) {}
+          state.players[d] = null;
+          state.ready[d] = false;
+          state.lastSentVol[d] = -1;
+          const wrap = $(d === 'A' ? 'turntableA' : 'turntableB')?.querySelector('.vinyl-center');
+          if (wrap) {
+            wrap.textContent = '';
+            const div = document.createElement('div');
+            div.id = `player${d}`;
+            wrap.appendChild(div);
+          }
+        });
+      }
+
+      function setNoApiMode(enabled, reason = '') {
+        state.settings.noApiMode = Boolean(enabled);
+        saveState();
+        clearTimeout(state.apiTimeoutId);
+        state.apiLoading = false;
+        $('btnToggleNoApi')?.classList.toggle('is-active', state.settings.noApiMode);
+
+        if (state.settings.noApiMode) {
+          cancelTransition();
+          state.mixActive = false;
+          $('btnStartPause').textContent = 'Avvia Mix';
+          destroyPlayers();
+          ['A', 'B'].forEach(d => {
+            syncTurntableState(d, 'no-api');
+            renderNoApiPlaceholder(d, findTrack(state.deckTrackUid[d]) || activeTracks()[d === 'A' ? 0 : 1] || null);
+          });
+          hideAlert();
+          diag('WARN', 'Modalità No-API attiva', { reason });
+          showToast(reason ? `No-API attivo (${reason}).` : 'Modalità No-API attiva: usa Coda YT / YT Music.');
+        } else {
+          ['A', 'B'].forEach(d => syncTurntableState(d, 'idle'));
+          diag('INFO', 'Modalità No-API disattivata');
+        }
+      }
+
+      function initYouTubeApi(isRetry = false) {
+        clearTimeout(state.apiTimeoutId);
+        if (state.settings.noApiMode && !isRetry) {
+          setNoApiMode(true, 'impostazione salvata');
+          return;
+        }
+        if (isRetry) {
+          state.apiRetries += 1;
+          state.apiLoaded = false;
+          destroyPlayers();
+        }
+        state.apiStartMs = performance.now();
+
+        if (window.YT && typeof window.YT.Player === 'function') {
+          diag('OK', 'YT.Player già presente, avvio diretto');
+          onApiReady();
+          return;
+        }
+
+        state.apiLoading = true;
+        window.onYouTubeIframeAPIReady = onApiReady;
+
+        document.querySelectorAll('script[data-yt-iframe-api="1"]').forEach(s => s.remove());
+        const s = document.createElement('script');
+        s.src = 'https://www.youtube.com/iframe_api';
+        s.async = true;
+        s.dataset.ytIframeApi = '1';
+        s.onload = () => diag('OK', `iframe_api onload in ${Math.round(performance.now() - state.apiStartMs)}ms`);
+        s.onerror = () => {
+          clearTimeout(state.apiTimeoutId);
+          state.apiLoading = false;
+          const elapsedMs = Math.round(performance.now() - state.apiStartMs);
+          diag('ERR', 'iframe_api onerror', { elapsedMs, origin: location.origin, online: navigator.onLine });
+          if (elapsedMs < 250 || state.apiRetries >= 1) {
+            setNoApiMode(true, `blocco rapido ${elapsedMs}ms`);
+            return;
+          }
+          showAlert(`Errore caricamento YouTube IFrame API (${elapsedMs}ms). Stanze e stampa A4 restano attive.`, true);
+        };
+        document.head.appendChild(s);
+
+        const timeoutMs = Math.min(10000 + state.apiRetries * 4000, 22000);
+        diag('INFO', 'Richiesta iframe_api', { timeoutMs, retry: state.apiRetries, origin: location.origin });
+        state.apiTimeoutId = setTimeout(() => {
+          if (!state.apiLoaded) {
+            state.apiLoading = false;
+            diag('WARN', `Timeout ${timeoutMs}ms su iframe_api`);
+            showAlert(`Timeout connessione YouTube IFrame API (${Math.round(timeoutMs / 1000)}s).`, true);
+          }
+        }, timeoutMs);
+      }
+
+      function onApiReady() {
+        if (state.apiLoaded && state.ready.A && state.ready.B) return;
+        state.settings.noApiMode = false;
+        $('btnToggleNoApi')?.classList.remove('is-active');
+        state.apiLoaded = true;
+        state.apiLoading = false;
+        clearTimeout(state.apiTimeoutId);
+        hideAlert();
+        diag('OK', `onYouTubeIframeAPIReady in ${Math.round(performance.now() - state.apiStartMs)}ms`);
+        if (!state.players.A) createPlayer('A', 'playerA');
+        if (!state.players.B) createPlayer('B', 'playerB');
+      }
+
+      function createPlayer(deck, elId) {
+        const pv = { autoplay: 0, controls: 1, rel: 0, modestbranding: 1, playsinline: 1, enablejsapi: 1 };
+        if (IS_HTTP && location.origin && location.origin !== 'null') pv.origin = window.location.origin;
+        state.players[deck] = new YT.Player(elId, {
+          width: '100%', height: '100%', host: 'https://www.youtube.com', playerVars: pv,
+          events: {
+            onReady: () => {
+              state.ready[deck] = true;
+              applyVolumes(true);
+              diag('OK', `Deck ${deck} onReady`);
+              const tr = activeTracks();
+              if (deck === 'A' && tr[0]) cueTrack('A', tr[0]);
+              if (deck === 'B' && tr[1]) { cueTrack('B', tr[1]); state.nextTrackUid = tr[1].uid; }
+            },
+            onStateChange: (e) => handlePlayerState(deck, e.data),
+            onError: (e) => handleDeckError(deck, e.data)
+          }
+        });
+      }
+
+      function updateDeckMeta(deck, track) {
+        if (!track) {
+          $(`title${deck}`).textContent = 'Nessun brano caricato'; $(`meta${deck}`).textContent = '—';
+          $(`num${deck}`).textContent = '—'; $(`fb${deck}`).classList.add('hidden'); $(`err${deck}`).classList.add('hidden');
+          if (state.settings.noApiMode) renderNoApiPlaceholder(deck, null);
+          return;
+        }
+        const idx = findTrackIdx(track.uid);
+        $(`title${deck}`).textContent = displayTrack(track);
+        const aid = state.deckUsingFallback[deck] && track.fallbackId ? track.fallbackId : track.videoId;
+        $(`meta${deck}`).textContent = `ID: ${aid}${track.bpm ? ' • ' + track.bpm + ' BPM' : ''}`;
+        $(`num${deck}`).textContent = idx >= 0 ? `#${idx + 1}` : '—';
+        $(`fb${deck}`).classList.toggle('hidden', !state.deckUsingFallback[deck]);
+        $(`err${deck}`).classList.toggle('hidden', !track.error);
+        if (track.error) $(`err${deck}`).textContent = `Err ${track.errorCode || ''}`;
+        if (state.settings.noApiMode) renderNoApiPlaceholder(deck, track);
+      }
+
+      function setVolDedup(deck, volInt) {
+        const p = state.players[deck];
+        const v = Math.max(0, Math.min(100, Math.round(volInt)));
+        if (state.ready[deck] && p && state.lastSentVol[deck] !== v) {
+          state.lastSentVol[deck] = v;
+          try {
+            if (v === 0 && IS_IOS && p.mute) p.mute();
+            else if (v > 0 && IS_IOS && p.unMute) p.unMute();
+            p.setVolume(v);
+          } catch (_) {}
+        }
+        const tt = $(deck === 'A' ? 'turntableA' : 'turntableB');
+        if (tt) tt.style.setProperty('--deck-level', (v / 100).toFixed(2));
+        $(`gainBar${deck}`).style.width = `${v}%`;
+        $(`gainPct${deck}`).textContent = `${v}%`;
+      }
+
+      function applyVolumes(force = false) {
+        if (force) { state.lastSentVol.A = -1; state.lastSentVol.B = -1; }
+        const x = Math.max(0, Math.min(1, state.crossfader));
+        const m = state.settings.masterMuted ? 0 : state.settings.masterVol / 100;
+        const gA = state.settings.curve === 'linear' ? (1 - x) : Math.cos(x * Math.PI * 0.5);
+        const gB = state.settings.curve === 'linear' ? x : Math.sin(x * Math.PI * 0.5);
+        const vA = state.muted.A ? 0 : Math.round(gA * m * 100);
+        const vB = state.muted.B ? 0 : Math.round(gB * m * 100);
+        if (state.transition && state.transition.phase === 'gating') {
+          setVolDedup(state.transition.to, 0);
+          setVolDedup(state.transition.from, state.transition.from === 'A' ? vA : vB);
+        } else { setVolDedup('A', vA); setVolDedup('B', vB); }
+        const bp = Math.round(x * 100);
+        $('xfadeReadout').textContent = bp === 0 ? 'Crossfader: 100% A' : bp === 100 ? 'Crossfader: 100% B' : `Crossfader: ${100 - bp}% A / ${bp}% B`;
+      }
+
+      function cueTrack(deck, track, useFb = false) {
+        if (!track) return;
+        state.deckTrackUid[deck] = track.uid;
+        state.deckUsingFallback[deck] = useFb && Boolean(track.fallbackId);
+        const vid = state.deckUsingFallback[deck] ? track.fallbackId : track.videoId;
+        updateDeckMeta(deck, track);
+        if (state.settings.noApiMode) {
+          syncTurntableState(deck, 'no-api');
+        } else if (state.ready[deck] && state.players[deck]) {
+          try { state.players[deck].cueVideoById({ videoId: vid, startSeconds: effStart(track) }); syncTurntableState(deck, 'cued'); } catch (_) {}
+        }
+        updateRowClasses();
+      }
+      function playTrack(deck, track, useFb = false) {
+        if (!track) return;
+        state.deckTrackUid[deck] = track.uid;
+        state.deckUsingFallback[deck] = useFb && Boolean(track.fallbackId);
+        const vid = state.deckUsingFallback[deck] ? track.fallbackId : track.videoId;
+        updateDeckMeta(deck, track);
+        if (state.settings.noApiMode) {
+          syncTurntableState(deck, 'no-api');
+          showToast(`No-API: ${displayTrack(track)} pronto sul Deck ${deck}.`);
+        } else if (state.ready[deck] && state.players[deck]) {
+          try { syncTurntableState(deck, 'loading'); state.players[deck].loadVideoById({ videoId: vid, startSeconds: effStart(track) }); } catch (_) {}
+        }
+        announce(`In riproduzione su Deck ${deck}: ${displayTrack(track)}`);
+        updateRowClasses();
+      }
+
+      function switchRoom(room) {
+        if (!room || room.id === state.activeRoomId) return;
+        state.activeRoomId = room.id;
+        saveState();
+        renderAll();
+        const isPlaying = state.deckState[state.activeDeck] === 'playing';
+        if (isPlaying) {
+          const targetDeck = other(state.activeDeck);
+          if (room.tracks[0]) { state.nextTrackUid = room.tracks[0].uid; cueTrack(targetDeck, room.tracks[0], false); }
+          else { state.nextTrackUid = null; updateRowClasses(); }
+        } else {
+          cancelTransition();
+          state.activeDeck = 'A'; state.crossfader = 0; $('crossfader').value = 0; applyVolumes(true);
+          state.deckTrackUid.A = null; state.deckTrackUid.B = null;
+          state.nextTrackUid = room.tracks[1]?.uid || null;
+          if (room.tracks[0]) cueTrack('A', room.tracks[0], false); else { updateDeckMeta('A', null); syncTurntableState('A', state.settings.noApiMode ? 'no-api' : 'idle'); }
+          if (room.tracks[1]) cueTrack('B', room.tracks[1], false); else { updateDeckMeta('B', null); syncTurntableState('B', state.settings.noApiMode ? 'no-api' : 'idle'); }
+          updateRowClasses();
+        }
+      }
+
+      function pickNext(currentUid) {
+        const list = activeTracks().filter(t => !t.error);
+        if (!list.length) return null;
+        if (state.settings.shuffle && list.length > 1) {
+          const cand = list.filter(t => t.uid !== currentUid);
+          return cand[Math.floor(Math.random() * cand.length)] || list[0];
+        }
+        const all = activeTracks(); const idx = findTrackIdx(currentUid);
+        for (let i = 1; i <= all.length; i++) {
+          const ni = idx + i;
+          if (ni >= all.length && !state.settings.repeat) return null;
+          const t = all[ni % all.length];
+          if (!t.error && t.uid !== currentUid) return t;
+        }
+        return state.settings.repeat ? list[0] : null;
+      }
+
+      function cancelTransition() {
+        if (state.transition) { clearTimeout(state.transition.gateTimer); state.transition = null; }
+        if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
+      }
+      function startTransition(target = null, overrideSec = null) {
+        if (!activeTracks().length) return;
+        const from = state.activeDeck; const to = other(from);
+        const cur = findTrack(state.deckTrackUid[from]);
+        const incoming = target || findTrack(state.nextTrackUid) || pickNext(cur?.uid || null);
+        if (!incoming) { state.mixActive = false; $('btnStartPause').textContent = 'Avvia Mix'; showToast('Fine scaletta.'); return; }
+        cancelTransition();
+        const token = ++state.transitionToken;
+        const durSec = overrideSec !== null ? overrideSec : state.settings.crossfadeSec;
+        state.transition = {
+          token, from, to, phase: 'gating', startMs: 0, durMs: Math.max(0, durSec * 1000),
+          fromX: state.crossfader, toX: to === 'A' ? 0 : 1, gateTimer: null
+        };
+        setVolDedup(to, 0); playTrack(to, incoming, false);
+        if (state.settings.noApiMode) {
+          openGate(to);
+          return;
+        }
+        state.transition.gateTimer = setTimeout(() => {
+          if (state.transition && state.transition.token === token && state.transition.phase === 'gating') openGate(to);
+        }, 4500);
+      }
+      function openGate(deck) {
+        const tr = state.transition; if (!tr || tr.phase !== 'gating' || tr.to !== deck) return;
+        clearTimeout(tr.gateTimer); tr.phase = 'ramping'; tr.startMs = Date.now();
+        if (tr.durMs <= 0) { finishTransition(tr.token); return; }
+        stepRaf();
+      }
+      function stepRaf() {
+        const tr = state.transition; if (!tr || tr.phase !== 'ramping') return;
+        const p = Math.max(0, Math.min(1, (Date.now() - tr.startMs) / tr.durMs));
+        state.crossfader = IS_IOS ? (p < 0.5 ? tr.fromX : tr.toX) : (tr.fromX + (tr.toX - tr.fromX) * p);
+        $('crossfader').value = state.crossfader; applyVolumes();
+        if (p >= 1) { finishTransition(tr.token); return; }
+        state.rafId = requestAnimationFrame(stepRaf);
+      }
+      function finishTransition(token) {
+        if (!state.transition || state.transition.token !== token) return;
+        const { from, to } = state.transition; state.transition = null;
+        if (state.rafId) { cancelAnimationFrame(state.rafId); state.rafId = null; }
+        state.crossfader = to === 'A' ? 0 : 1; $('crossfader').value = state.crossfader;
+        state.activeDeck = to; applyVolumes(true);
+        try { state.players[from]?.pauseVideo(); } catch (_) {}
+        syncTurntableState(from, state.settings.noApiMode ? 'no-api' : 'paused');
+        const next = pickNext(state.deckTrackUid[to]); state.nextTrackUid = next?.uid || null;
+        if (next) cueTrack(from, next, false);
+        updateRowClasses();
+      }
+
+      function handlePlayerState(deck, st) {
+        if (st === YT.PlayerState.PLAYING) {
+          syncTurntableState(deck, 'playing'); state.healthyPlaySince = Date.now();
+          const trNow = findTrack(state.deckTrackUid[deck]);
+          if (trNow && trNow.durationSec === 0) {
+            try {
+              const liveDur = Math.round(Number(state.players[deck]?.getDuration()) || 0);
+              if (liveDur > 0) {
+                trNow.durationSec = liveDur; saveState();
+                $('netDurationBadge').textContent = `${fmtTime(calcNetDuration(activeRoom()))} netti`;
+              }
+            } catch (_) {}
+          }
+          if (state.transition && state.transition.phase === 'gating' && state.transition.to === deck) openGate(deck);
+          else if (deck === state.activeDeck && !state.transition) {
+            const nxt = pickNext(state.deckTrackUid[deck]);
+            if (nxt && state.deckTrackUid[other(deck)] !== nxt.uid) { state.nextTrackUid = nxt.uid; cueTrack(other(deck), nxt); }
+          }
+          state.mixActive = true; $('btnStartPause').textContent = 'Pausa';
+        } else if (st === YT.PlayerState.BUFFERING) syncTurntableState(deck, 'buffering');
+        else if (st === YT.PlayerState.PAUSED) { if (state.deckState[deck] !== 'error') syncTurntableState(deck, 'paused'); }
+        else if (st === YT.PlayerState.ENDED) {
+          syncTurntableState(deck, 'ended');
+          if (state.settings.autoNext && deck === state.activeDeck && !state.transition) startTransition(null, 0);
+        }
+      }
+
+      function handleDeckError(deck, code) {
+        const track = findTrack(state.deckTrackUid[deck]);
+        const msg = ERROR_MESSAGES[code] || `Errore YouTube (${code})`;
+        diag('ERR', `Deck ${deck} onError`, { code, videoId: track?.videoId });
+        const isIncomingTransition = Boolean(state.transition && state.transition.to === deck);
+        const isInactiveCue = deck !== state.activeDeck && !isIncomingTransition;
+
+        if (track && track.fallbackId && !track.fallbackTried) {
+          track.fallbackTried = true;
+          showToast(`Deck ${deck}: ${msg}. Provo fallback...`);
+          if (isInactiveCue) cueTrack(deck, track, true);
+          else playTrack(deck, track, true);
+          return;
+        }
+        if (track) { track.error = msg; track.errorCode = code; }
+        syncTurntableState(deck, 'error'); updateDeckMeta(deck, track);
+        $('btnResetErrors').classList.remove('hidden'); updateRowClasses();
+
+        if (isInactiveCue) {
+          const next = pickNext(track?.uid || null);
+          state.nextTrackUid = next?.uid || null;
+          if (next) cueTrack(deck, next, false);
+          showToast(`Brano saltato su Deck ${deck} (${msg}).`);
+          return;
+        }
+
+        state.consecutiveErrors += 1;
+        if (state.consecutiveErrors >= 3) {
+          cancelTransition(); state.mixActive = false; $('btnStartPause').textContent = 'Avvia Mix';
+          showAlert('Circuit Breaker: 3 errori consecutivi. Mix messo in pausa.', false); return;
+        }
+        if (state.settings.autoNext) {
+          const next = pickNext(track?.uid || null);
+          if (next) startTransition(next, 0.5);
+        }
+      }
+
+      setInterval(() => {
+        if (state.healthyPlaySince && Date.now() - state.healthyPlaySince >= 2000 && state.consecutiveErrors > 0) state.consecutiveErrors = 0;
+        ['A', 'B'].forEach(deck => {
+          const p = state.players[deck];
+          if (!state.ready[deck] || !p || typeof p.getCurrentTime !== 'function') return;
+          let cur = 0, dur = 0;
+          try { cur = Number(p.getCurrentTime()) || 0; dur = Number(p.getDuration()) || 0; } catch (_) { return; }
+          $(`cur${deck}`).textContent = fmtTime(cur); $(`dur${deck}`).textContent = fmtTime(dur);
+          if (!state.draggingSeek[deck]) $(`seek${deck}`).value = dur > 0 ? Math.round((cur / dur) * 1000) : 0;
+          if (deck === state.activeDeck && state.mixActive && state.settings.autoNext && !state.transition && state.deckState[deck] === 'playing' && dur > 0) {
+            const tr = findTrack(state.deckTrackUid[deck]);
+            if (tr && tr.durationSec > 120 && dur < 50) return;
+            const s = effStart(tr);
+            const e = (tr && tr.endSec !== null && tr.endSec > 0) ? Math.min(tr.endSec, dur) : Math.max(s, dur - state.settings.outroTrim);
+            if (cur >= Math.max(s, e - state.settings.crossfadeSec)) startTransition();
+          }
+        });
+      }, 250);
+
+      /* =====================================================================
+         CARICAMENTO STANZA DA SERVER / URL (?stanza=CODICE)
+         ===================================================================== */
+      function upsertServerRoom(code, serverRoom) {
+        const tracks = (serverRoom.tracks || []).map(normalizeTrack).filter(Boolean);
+        const existing = state.rooms.find(r => r.code === code);
+        if (existing) {
+          if (existing.dirty && !confirm(`La stanza locale "${existing.name}" ha modifiche non salvate. Vuoi sovrascriverla con la versione del server?`)) return null;
+          existing.name = String(serverRoom.name || code);
+          existing.subtitle = String(serverRoom.subtitle || '');
+          existing.eventDate = String(serverRoom.eventDate || '');
+          existing.venue = String(serverRoom.venue || '');
+          existing.djNotes = String(serverRoom.djNotes || '');
+          existing.tracks = tracks; existing.syncedAt = new Date().toISOString();
+          existing.dirty = false; existing.updatedAt = serverRoom.updatedAt || new Date().toISOString();
+          return existing;
+        }
+        const nr = {
+          id: uid(), code, name: String(serverRoom.name || code), subtitle: String(serverRoom.subtitle || ''),
+          eventDate: String(serverRoom.eventDate || ''), venue: String(serverRoom.venue || ''), djNotes: String(serverRoom.djNotes || ''),
+          tracks, updatedAt: serverRoom.updatedAt || new Date().toISOString(), syncedAt: new Date().toISOString(), dirty: false
+        };
+        state.rooms.push(nr);
+        return nr;
+      }
+
+      async function loadRoomFromUrlParam() {
+        if (!IS_HTTP) return;
+        const param = new URLSearchParams(location.search).get('stanza');
+        const code = normalizeCode(param);
+        if (!code) return;
+        const local = state.rooms.find(r => r.code === code);
+        if (local) { switchRoom(local); showToast(`Stanza "${local.name}" aperta dal link.`); return; }
+        try {
+          const d = await postJsonSafe(state.settings.roomsEndpoint, { action: 'load', code });
+          if (!d.room) throw new Error('Stanza non trovata sul server.');
+          const nr = upsertServerRoom(code, d.room);
+          if (nr) { switchRoom(nr); showToast(`Stanza "${nr.name}" caricata dal server.`); }
+        } catch (err) { showToast(`Impossibile aprire ?stanza=${code}: ${err.message}`); }
+      }
+
+      /* =====================================================================
+         RENDERING STANZE, PLAYLIST & STAMPA (XSS-SAFE)
+         ===================================================================== */
+      function renderRoomsBar() {
+        const wrap = $('roomsScroll'); wrap.textContent = '';
+        state.rooms.forEach(room => {
+          const btn = document.createElement('button'); btn.type = 'button';
+          btn.className = 'room-pill' + (room.id === state.activeRoomId ? ' is-active' : '');
+          const dot = document.createElement('span');
+          dot.className = 'sync-dot' + (room.dirty ? ' dirty' : (room.syncedAt ? ' synced' : ''));
+          const lbl = document.createElement('span'); lbl.textContent = `${room.name} (${room.code}) • ${room.tracks.length}`;
+          btn.appendChild(dot); btn.appendChild(lbl);
+          btn.onclick = () => switchRoom(room);
+          wrap.appendChild(btn);
+        });
+      }
+
+      function renderPlaylist() {
+        const room = activeRoom(); const list = $('playlistList'); list.textContent = '';
+        $('activeRoomHeading').textContent = room ? room.name : 'Scaletta';
+        $('playlistCount').textContent = `${room ? room.tracks.length : 0} brani`;
+        $('netDurationBadge').textContent = `${fmtTime(calcNetDuration(room))} netti`;
+        updateYouTubeQueueLinks(room ? room.tracks : []);
+
+        if (!room || !room.tracks.length) {
+          const e = document.createElement('div');
+          e.style.cssText = 'padding:22px;text-align:center;color:var(--text-muted);font-size:0.84rem;';
+          e.textContent = 'Stanza vuota. Aggiungi brani qui sotto o carica un file .txt.';
+          list.appendChild(e); return;
+        }
+        const q = state.searchQuery.trim().toLowerCase();
+        const frag = document.createDocumentFragment();
+        room.tracks.forEach((t, idx) => {
+          if (q && !t.title.toLowerCase().includes(q) && !t.artist.toLowerCase().includes(q) && !t.bpm.toLowerCase().includes(q)) return;
+          const row = document.createElement('div'); row.className = 'track-row'; row.dataset.uid = t.uid; row.draggable = true;
+
+          const main = document.createElement('div'); main.className = 'track-main';
+          const num = document.createElement('span'); num.className = 'track-num'; num.textContent = String(idx + 1);
+          const info = document.createElement('div'); info.className = 'track-info';
+          const tb = document.createElement('button'); tb.type = 'button'; tb.className = 'track-title-btn'; tb.dataset.action = 'play'; tb.textContent = displayTrack(t);
+          const sub = document.createElement('div'); sub.className = 'track-sub';
+          const idS = document.createElement('span'); idS.textContent = t.videoId; sub.appendChild(idS);
+          if (t.durationSec > 0) { const d = document.createElement('span'); d.textContent = fmtTime(t.durationSec); sub.appendChild(d); }
+          if (t.bpm) { const b = document.createElement('span'); b.style.color = 'var(--deck-a)'; b.textContent = `${t.bpm} BPM`; sub.appendChild(b); }
+          if (t.error) { const er = document.createElement('span'); er.style.color = 'var(--err)'; er.textContent = t.error; sub.appendChild(er); }
+          info.appendChild(tb); info.appendChild(sub); main.appendChild(num); main.appendChild(info);
+
+          const acts = document.createElement('div'); acts.className = 'track-actions';
+          const ytm = createYtMusicLink(t); if (ytm) acts.appendChild(ytm);
+          const mk = (txt, act, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.className = `btn btn-sm ${cls}`.trim(); b.dataset.action = act; b.textContent = txt; return b; };
+          acts.appendChild(mk('A', 'cueA', 'btn-a'));
+          acts.appendChild(mk('B', 'cueB', 'btn-b'));
+          acts.appendChild(mk('Mod.', 'edit'));
+          acts.appendChild(mk('↑', 'up', 'btn-icon'));
+          acts.appendChild(mk('↓', 'down', 'btn-icon'));
+          acts.appendChild(mk('✕', 'remove', 'btn-icon btn-danger'));
+
+          row.appendChild(main); row.appendChild(acts); frag.appendChild(row);
+        });
+        list.appendChild(frag); updateRowClasses();
+      }
+
+      function updateRowClasses() {
+        $('playlistList').querySelectorAll('.track-row').forEach(r => {
+          const id = r.dataset.uid; const t = findTrack(id);
+          r.classList.toggle('is-playing-a', state.deckTrackUid.A === id);
+          r.classList.toggle('is-playing-b', state.deckTrackUid.B === id);
+          r.classList.toggle('is-next', state.nextTrackUid === id && state.deckTrackUid.A !== id && state.deckTrackUid.B !== id);
+          r.classList.toggle('is-error', Boolean(t?.error));
+        });
+      }
+
+      function buildPrintPageEl(room) {
+        const page = document.createElement('div'); page.className = 'print-room-page';
+        const hdr = document.createElement('div'); hdr.className = 'print-header';
+        const left = document.createElement('div');
+        const h3 = document.createElement('h3'); h3.textContent = room.name; left.appendChild(h3);
+        if (room.subtitle) { const p = document.createElement('p'); p.textContent = room.subtitle; left.appendChild(p); }
+        const eventInfo = [room.eventDate, room.venue].filter(Boolean).join(' • ');
+        if (eventInfo) { const p2 = document.createElement('p'); p2.textContent = eventInfo; left.appendChild(p2); }
+        const right = document.createElement('div'); right.className = 'print-meta';
+        right.textContent = `CODICE: ${room.code} • ${room.tracks.length} brani • ${fmtTime(calcNetDuration(room))} netti`;
+        hdr.appendChild(left); hdr.appendChild(right); page.appendChild(hdr);
+
+        if (room.djNotes) {
+          const n = document.createElement('p'); n.className = 'print-dj-notes';
+          n.textContent = `Note DJ: ${room.djNotes}`;
+          page.appendChild(n);
+        }
+
+        const tbl = document.createElement('table'); tbl.className = 'print-table';
+        const thead = document.createElement('thead'); const hr = document.createElement('tr');
+        ['#', 'Artista / Brano', 'Dur.', 'BPM', 'Note DJ', 'YouTube ID'].forEach(c => { const th = document.createElement('th'); th.textContent = c; hr.appendChild(th); });
+        thead.appendChild(hr); tbl.appendChild(thead);
+        const tbody = document.createElement('tbody');
+        room.tracks.forEach((t, i) => {
+          const tr = document.createElement('tr');
+          const durTxt = t.durationSec > 0 ? fmtTime(t.durationSec) : '-';
+          [String(i + 1), displayTrack(t), durTxt, t.bpm || '-', t.notes || '-', t.videoId].forEach(v => { const td = document.createElement('td'); td.textContent = v; tr.appendChild(td); });
+          tbody.appendChild(tr);
+        });
+        tbl.appendChild(tbody); page.appendChild(tbl);
+        return page;
+      }
+      function renderPrintContent() {
+        const rooms = state.printScope === 'all' ? state.rooms : [activeRoom()].filter(Boolean);
+        const prev = $('printPreviewWrap'); prev.textContent = '';
+        const sheet = $('print-sheet'); sheet.textContent = '';
+        rooms.forEach(r => { prev.appendChild(buildPrintPageEl(r)); sheet.appendChild(buildPrintPageEl(r)); });
+      }
+      function downloadFile(content, filename, mime) {
+        const url = URL.createObjectURL(new Blob([content], { type: mime }));
+        const a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+      function syncSettingsUi() {
+        $('rngMaster').value = state.settings.masterVol; $('valMaster').textContent = `${state.settings.masterVol}%`;
+        $('rngFade').value = state.settings.crossfadeSec; $('valFade').textContent = `${state.settings.crossfadeSec}s`;
+        $('rngIntro').value = state.settings.introTrim; $('valIntro').textContent = `${state.settings.introTrim}s`;
+        $('rngOutro').value = state.settings.outroTrim; $('valOutro').textContent = `${state.settings.outroTrim}s`;
+        $('curveSelect').value = state.settings.curve;
+        $('btnAutoNext').classList.toggle('is-active', state.settings.autoNext);
+        $('btnRepeat').classList.toggle('is-active', state.settings.repeat);
+        $('btnShuffle').classList.toggle('is-active', state.settings.shuffle);
+        $('btnMasterMute').classList.toggle('is-active', state.settings.masterMuted);
+        $('btnToggleNoApi')?.classList.toggle('is-active', Boolean(state.settings.noApiMode));
+      }
+      function renderAll() { renderRoomsBar(); renderPlaylist(); syncSettingsUi(); applyVolumes(true); }
+
+      /* =====================================================================
+         EVENTI
+         ===================================================================== */
+      function bindEvents() {
+        $('btnCopyServerCmd').onclick = () => {
+          navigator.clipboard?.writeText('python3 -m http.server 8080')
+            .then(() => showToast('Comando copiato.'))
+            .catch(() => showToast('Copia manuale: python3 -m http.server 8080'));
+        };
+        $('btnAlertDismiss').onclick = hideAlert;
+        $('btnEnableNoApi').onclick = () => setNoApiMode(true, 'dal banner');
+        $('btnToggleNoApi').onclick = () => {
+          const next = !state.settings.noApiMode;
+          setNoApiMode(next, next ? 'manuale' : '');
+          if (!next) initYouTubeApi(true);
+        };
+        $('btnRetryYt').onclick = () => {
+          hideAlert();
+          state.settings.noApiMode = false;
+          $('btnToggleNoApi')?.classList.remove('is-active');
+          initYouTubeApi(true);
+        };
+        $('btnToggleDiag').onclick = () => $('diagDrawer').classList.toggle('hidden');
+        $('btnToggleDiagBanner').onclick = () => $('diagDrawer').classList.remove('hidden');
+        $('btnOpenYtQueue').addEventListener('click', (e) => { if ($('btnOpenYtQueue').getAttribute('aria-disabled') === 'true') e.preventDefault(); });
+
+        ['A', 'B'].forEach(d => {
+          $(`btnFit${d}`).onclick = () => {
+            const tt = $(`turntable${d}`);
+            const isFit = tt.classList.toggle('is-fit');
+            $(`btnFit${d}`).textContent = isFit ? 'Zoom' : 'Intero';
+          };
+          $(`play${d}`).onclick = () => {
+            if (state.settings.noApiMode) {
+              const tr = findTrack(state.deckTrackUid[d]) || activeTracks()[0];
+              if (tr) window.open(`https://www.youtube.com/watch?v=${tr.videoId}`, '_blank', 'noopener,noreferrer');
+              return;
+            }
+            const p = state.players[d]; if (!state.ready[d] || !p) return;
+            try { if (p.getPlayerState() === YT.PlayerState.PLAYING) p.pauseVideo(); else p.playVideo(); } catch (_) {}
+          };
+          $(`back${d}`).onclick = () => { try { state.players[d]?.seekTo(Math.max(0, (state.players[d].getCurrentTime() || 0) - 10), true); } catch (_) {} };
+          $(`fwd${d}`).onclick = () => { try { state.players[d]?.seekTo((state.players[d].getCurrentTime() || 0) + 10, true); } catch (_) {} };
+          $(`mute${d}`).onclick = () => { state.muted[d] = !state.muted[d]; $(`mute${d}`).classList.toggle('is-active', state.muted[d]); applyVolumes(true); };
+
+          const sk = $(`seek${d}`);
+          const commitSeek = () => {
+            state.draggingSeek[d] = false;
+            try {
+              const dur = Number(state.players[d]?.getDuration()) || 0;
+              if (dur > 0) state.players[d].seekTo((Number(sk.value) / 1000) * dur, true);
+            } catch (_) {}
+          };
+          sk.addEventListener('pointerdown', () => { state.draggingSeek[d] = true; });
+          sk.addEventListener('pointercancel', () => { state.draggingSeek[d] = false; });
+          sk.addEventListener('blur', () => { state.draggingSeek[d] = false; });
+          sk.addEventListener('change', commitSeek);
+        });
+        window.addEventListener('pointerup', () => { setTimeout(() => { state.draggingSeek.A = false; state.draggingSeek.B = false; }, 60); });
+
+        document.querySelectorAll('.mobile-deck-switcher button').forEach(btn => {
+          btn.onclick = () => {
+            const v = btn.dataset.deckView;
+            document.querySelectorAll('.mobile-deck-switcher button').forEach(b => b.classList.toggle('is-active', b.dataset.deckView === v));
+            $('deckCardA').classList.toggle('mobile-offstage', v !== 'A');
+            $('deckCardB').classList.toggle('mobile-offstage', v !== 'B');
+          };
+        });
+
+        $('btnStartPause').onclick = () => {
+          if (state.settings.noApiMode) {
+            const tr = findTrack(state.deckTrackUid[state.activeDeck]) || activeTracks()[0];
+            if (tr) window.open(`https://www.youtube.com/watch?v=${tr.videoId}`, '_blank', 'noopener,noreferrer');
+            else showToast('Nessun brano nella stanza attiva.');
+            return;
+          }
+          const d = state.activeDeck; const p = state.players[d];
+          if (state.mixActive && state.deckState[d] === 'playing') {
+            state.mixActive = false; try { p?.pauseVideo(); } catch (_) {} $('btnStartPause').textContent = 'Avvia Mix';
+          } else {
+            state.mixActive = true; $('btnStartPause').textContent = 'Pausa';
+            const tr = findTrack(state.deckTrackUid[d]) || activeTracks()[0];
+            if ((state.deckState[d] === 'paused' || state.deckState[d] === 'cued') && state.deckTrackUid[d]) {
+              try { p?.playVideo(); } catch (_) {}
+            } else if (tr) playTrack(d, tr, false);
+          }
+        };
+        $('btnNextMix').onclick = () => { state.mixActive = !state.settings.noApiMode; startTransition(); };
+        $('btnStopAll').onclick = () => {
+          cancelTransition(); state.mixActive = false; $('btnStartPause').textContent = 'Avvia Mix';
+          ['A', 'B'].forEach(d => {
+            try { state.players[d]?.pauseVideo(); } catch (_) {}
+            if (state.settings.noApiMode) syncTurntableState(d, 'no-api');
+            else if (state.deckState[d] !== 'idle' && state.deckState[d] !== 'error') syncTurntableState(d, 'paused');
+          });
+        };
+
+        $('crossfader').oninput = (e) => { cancelTransition(); state.crossfader = Number(e.target.value); applyVolumes(); };
+        $('curveSelect').onchange = (e) => { state.settings.curve = e.target.value; saveState(); applyVolumes(true); };
+        $('rngMaster').oninput = (e) => { state.settings.masterVol = Number(e.target.value); $('valMaster').textContent = `${state.settings.masterVol}%`; saveState(); applyVolumes(); };
+        $('rngFade').oninput = (e) => { state.settings.crossfadeSec = Number(e.target.value); $('valFade').textContent = `${state.settings.crossfadeSec}s`; saveState(); renderPlaylist(); };
+        $('rngIntro').oninput = (e) => { state.settings.introTrim = Number(e.target.value); $('valIntro').textContent = `${state.settings.introTrim}s`; saveState(); renderPlaylist(); };
+        $('rngOutro').oninput = (e) => { state.settings.outroTrim = Number(e.target.value); $('valOutro').textContent = `${state.settings.outroTrim}s`; saveState(); renderPlaylist(); };
+        $('btnAutoNext').onclick = () => { state.settings.autoNext = !state.settings.autoNext; saveState(); syncSettingsUi(); };
+        $('btnRepeat').onclick = () => { state.settings.repeat = !state.settings.repeat; saveState(); syncSettingsUi(); };
+        $('btnShuffle').onclick = () => { state.settings.shuffle = !state.settings.shuffle; saveState(); syncSettingsUi(); };
+        $('btnMasterMute').onclick = () => { state.settings.masterMuted = !state.settings.masterMuted; saveState(); syncSettingsUi(); applyVolumes(true); };
+
+        $('searchInput').oninput = (e) => { state.searchQuery = e.target.value; renderPlaylist(); };
+        $('btnResetErrors').onclick = () => {
+          state.consecutiveErrors = 0; activeTracks().forEach(t => { t.error = null; t.errorCode = null; t.fallbackTried = false; });
+          $('btnResetErrors').classList.add('hidden'); hideAlert(); renderPlaylist();
+        };
+
+        const pl = $('playlistList');
+        pl.onclick = (e) => {
+          const btn = e.target.closest('button[data-action]'); if (!btn) return;
+          const row = btn.closest('.track-row'); if (!row) return;
+          const room = activeRoom(); const idx = findTrackIdx(row.dataset.uid); const t = room.tracks[idx]; if (!t) return;
+          const act = btn.dataset.action;
+          if (act === 'play') { state.mixActive = !state.settings.noApiMode; playTrack(state.activeDeck, t, false); }
+          else if (act === 'cueA') cueTrack('A', t, false);
+          else if (act === 'cueB') cueTrack('B', t, false);
+          else if (act === 'up' && idx > 0) { [room.tracks[idx - 1], room.tracks[idx]] = [room.tracks[idx], room.tracks[idx - 1]]; markRoomDirty(room); saveState(); renderAll(); }
+          else if (act === 'down' && idx < room.tracks.length - 1) { [room.tracks[idx + 1], room.tracks[idx]] = [room.tracks[idx], room.tracks[idx + 1]]; markRoomDirty(room); saveState(); renderAll(); }
+          else if (act === 'remove') {
+            const rem = room.tracks.splice(idx, 1)[0]; markRoomDirty(room); saveState(); renderAll();
+            showToast(`Rimosso "${displayTrack(rem)}"`, 'Annulla', () => { room.tracks.splice(idx, 0, rem); markRoomDirty(room); saveState(); renderAll(); }, 6000);
+          } else if (act === 'edit') {
+            state.editingTrackUid = t.uid;
+            $('edArtist').value = t.artist; $('edTitle').value = t.title; $('edVideoId').value = t.videoId;
+            $('edFallbackId').value = t.fallbackId; $('edMusicId').value = t.musicId; $('edBpm').value = t.bpm;
+            $('edStart').value = t.startSec ?? ''; $('edEnd').value = t.endSec ?? ''; $('edNotes').value = t.notes;
+            $('trackModal').classList.remove('hidden');
+          }
+        };
+        pl.ondragstart = (e) => { const r = e.target.closest('.track-row'); if (r) state.dragSrcUid = r.dataset.uid; };
+        pl.ondragover = (e) => { const r = e.target.closest('.track-row'); if (r) { e.preventDefault(); r.classList.add('drag-over'); } };
+        pl.ondragleave = (e) => { const r = e.target.closest('.track-row'); if (r) r.classList.remove('drag-over'); };
+        pl.ondragend = () => { state.dragSrcUid = null; pl.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over')); };
+        pl.ondrop = (e) => {
+          const r = e.target.closest('.track-row'); if (!r || !state.dragSrcUid) return; e.preventDefault(); r.classList.remove('drag-over');
+          const room = activeRoom(); const from = findTrackIdx(state.dragSrcUid); const to = findTrackIdx(r.dataset.uid);
+          if (from >= 0 && to >= 0 && from !== to) { const [m] = room.tracks.splice(from, 1); room.tracks.splice(to, 0, m); markRoomDirty(room); saveState(); renderAll(); }
+          state.dragSrcUid = null;
+        };
+
+        $('btnSaveTrackEdit').onclick = () => {
+          const t = findTrack(state.editingTrackUid); if (!t) return;
+          const vid = getValidYtId($('edVideoId').value); if (!vid) { showToast('Video ID non valido.'); return; }
+          t.artist = $('edArtist').value.trim(); t.title = $('edTitle').value.trim() || t.title;
+          t.videoId = vid; t.fallbackId = getValidYtId($('edFallbackId').value) || ''; t.musicId = getValidYtId($('edMusicId').value) || '';
+          t.bpm = $('edBpm').value.trim(); t.startSec = $('edStart').value === '' ? null : Math.max(0, Number($('edStart').value));
+          t.endSec = $('edEnd').value === '' ? null : Math.max(0, Number($('edEnd').value)); t.notes = $('edNotes').value.trim();
+          ['A', 'B'].forEach(d => { if (state.deckTrackUid[d] === t.uid) updateDeckMeta(d, t); });
+          markRoomDirty(); saveState(); renderAll(); $('trackModal').classList.add('hidden'); showToast('Brano salvato.');
+        };
+
+        $('quickAddInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('btnQuickAdd').click(); } });
+        $('btnQuickAdd').onclick = async () => {
+          const raw = $('quickAddInput').value.trim(); if (!raw) return;
+          const parsed = parseImportLine(raw);
+          if (!parsed) { showToast('Riga non valida o commento.'); return; }
+          if (parsed.videoId) {
+            const room = activeRoom(); const nt = normalizeTrack(parsed); room.tracks.push(nt);
+            if (!state.deckTrackUid[state.activeDeck]) cueTrack(state.activeDeck, nt, false);
+            markRoomDirty(room); saveState(); renderAll(); $('quickAddInput').value = ''; showToast('Brano aggiunto.'); return;
+          }
+          const box = $('searchResultsBox'); box.textContent = ''; box.classList.remove('hidden');
+          try {
+            const data = await postJsonSafe(state.settings.searchEndpoint, { q: parsed.query, pin: getPin() });
+            const items = data.items || [];
+            if (!items.length) {
+              const empty = document.createElement('div');
+              empty.style.cssText = 'font-size:0.8rem;color:var(--text-muted);padding:6px 2px;';
+              empty.textContent = 'Nessun risultato trovato.'; box.appendChild(empty); return;
+            }
+            items.forEach(it => {
+              const row = document.createElement('div'); row.className = 'search-result-item';
+              const info = document.createElement('div'); info.style.minWidth = '0';
+              const sp = document.createElement('strong'); sp.textContent = it.title; info.appendChild(sp);
+              const meta = document.createElement('span'); meta.className = 'search-result-meta';
+              meta.textContent = `${it.channel ? it.channel + ' • ' : ''}${it.videoId}`; info.appendChild(meta);
+              const add = document.createElement('button'); add.type = 'button'; add.className = 'btn btn-sm btn-primary'; add.textContent = 'Aggiungi';
+              add.onclick = () => {
+                const room = activeRoom(); const nt = normalizeTrack({ artist: '', title: it.title, videoId: it.videoId });
+                room.tracks.push(nt);
+                if (!state.deckTrackUid[state.activeDeck]) cueTrack(state.activeDeck, nt, false);
+                markRoomDirty(room); saveState(); renderAll(); box.classList.add('hidden'); $('quickAddInput').value = '';
+              };
+              row.appendChild(info); row.appendChild(add); box.appendChild(row);
+            });
+          } catch (err) { box.classList.add('hidden'); showToast(err.message); }
+        };
+
+        $('btnLoadTxtFile').onclick = () => $('importTxtFile').click();
+        $('importTxtFile').onchange = (e) => {
+          const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+          if (f.size > MAX_TXT_BYTES) { showToast('File troppo grande (max 2 MB).'); return; }
+          const rd = new FileReader();
+          rd.onerror = () => showToast('Errore di lettura del file.');
+          rd.onload = () => {
+            const rawLines = String(rd.result || '').replace(/^\uFEFF/, '').split(/\r?\n/);
+            const kept = []; let directCount = 0, queryCount = 0;
+            rawLines.forEach(l => { const p = parseImportLine(l); if (!p) return; kept.push(l.trim()); if (p.videoId) directCount++; else queryCount++; });
+            if (!kept.length) { showToast('Nessuna riga utile trovata nel file.'); return; }
+            const area = $('bulkImportArea');
+            area.value = area.value.trim() ? `${area.value.trim()}\n${kept.join('\n')}` : kept.join('\n');
+            const summary = `"${f.name}": ${kept.length} righe (${directCount} link/ID, ${queryCount} da cercare). Premi "Importa elenco".`;
+            $('bulkStatus').textContent = summary; showToast(summary, null, null, 6000);
+          };
+          rd.readAsText(f, 'UTF-8');
+        };
+        $('btnBulkClear').onclick = () => {
+          $('bulkImportArea').value = ''; $('bulkStatus').textContent = '';
+          $('bulkProgressWrap').classList.add('hidden'); $('bulkProgressBar').style.width = '0%';
+        };
+        $('btnBulkImport').onclick = async () => {
+          if (state.bulkRunning) return;
+          const lines = $('bulkImportArea').value.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+          if (!lines.length) return;
+          const targetRoom = activeRoom();
+          state.bulkRunning = true; state.bulkAbort = false;
+          $('btnBulkImport').disabled = true; $('btnBulkCancel').classList.remove('hidden'); $('bulkProgressWrap').classList.remove('hidden');
+          let added = 0, skipped = 0, failed = 0;
+          try {
+            for (let i = 0; i < lines.length; i++) {
+              if (state.bulkAbort) break;
+              $('bulkProgressBar').style.width = `${Math.round(((i + 1) / lines.length) * 100)}%`;
+              $('bulkStatus').textContent = `Elaborazione ${i + 1}/${lines.length}...`;
+              const parsed = parseImportLine(lines[i]);
+              if (!parsed) { skipped++; continue; }
+              if (parsed.videoId) {
+                const nt = normalizeTrack(parsed); if (nt) { targetRoom.tracks.push(nt); added++; }
+              } else {
+                try {
+                  const data = await postJsonSafe(state.settings.searchEndpoint, { q: parsed.query, pin: getPin() });
+                  if (data.items?.[0]) {
+                    const nt = normalizeTrack({ artist: '', title: data.items[0].title, videoId: data.items[0].videoId });
+                    if (nt) { targetRoom.tracks.push(nt); added++; }
+                  } else failed++;
+                  await new Promise(r => setTimeout(r, 350));
+                } catch (err) {
+                  failed++;
+                  if (err.status === 401 || err.status === 429) { showToast(err.message); break; }
+                }
+              }
+            }
+          } finally {
+            state.bulkRunning = false; $('btnBulkImport').disabled = false; $('btnBulkCancel').classList.add('hidden');
+          }
+          const parts = [`Aggiunti ${added} brani`];
+          if (skipped) parts.push(`${skipped} intestazioni/commenti ignorati`);
+          if (failed) parts.push(`${failed} non trovati/errore`);
+          $('bulkStatus').textContent = `${parts.join(' • ')}.`;
+          if (added > 0) {
+            markRoomDirty(targetRoom); saveState(); renderAll();
+            if (targetRoom.id === state.activeRoomId && !state.deckTrackUid[state.activeDeck] && targetRoom.tracks[0]) {
+              cueTrack(state.activeDeck, targetRoom.tracks[0], false);
+            }
+          }
+        };
+        $('btnBulkCancel').onclick = () => { state.bulkAbort = true; };
+
+        $('sessionPinInput').oninput = (e) => sessionStorage.setItem(PIN_KEY, e.target.value.trim());
+        $('btnTogglePin').onclick = () => { const i = $('sessionPinInput'); i.type = i.type === 'password' ? 'text' : 'password'; $('btnTogglePin').textContent = i.type === 'password' ? 'Mostra' : 'Nascondi'; };
+        $('btnClearPin').onclick = () => { sessionStorage.removeItem(PIN_KEY); $('sessionPinInput').value = ''; showToast('PIN rimosso.'); };
+
+        const openRooms = () => {
+          const r = activeRoom(); $('rmName').value = r.name; $('rmCode').value = r.code;
+          $('rmSubtitle').value = r.subtitle || ''; $('rmDate').value = r.eventDate || ''; $('rmVenue').value = r.venue || ''; $('rmDjNotes').value = r.djNotes || '';
+          $('roomsModal').classList.remove('hidden');
+        };
+        $('btnManageRooms').onclick = openRooms;
+        $('btnNewRoomQuick').onclick = () => {
+          const n = state.rooms.length + 1;
+          const r = { id: uid(), code: `STANZA${n}`, name: `Nuova Stanza ${n}`, subtitle: '', eventDate: '', venue: '', djNotes: '', tracks: [], updatedAt: new Date().toISOString(), syncedAt: null, dirty: false };
+          state.rooms.push(r); switchRoom(r); openRooms();
+        };
+        $('btnNewRoomModal').onclick = () => $('btnNewRoomQuick').click();
+        $('btnSaveRoomMeta').onclick = () => {
+          const r = activeRoom(); const c = normalizeCode($('rmCode').value); if (!c) { showToast('Codice non valido.'); return; }
+          r.name = $('rmName').value.trim() || r.name; r.code = c; r.subtitle = $('rmSubtitle').value.trim();
+          r.eventDate = $('rmDate').value; r.venue = $('rmVenue').value.trim(); r.djNotes = $('rmDjNotes').value.trim();
+          markRoomDirty(r); saveState(); renderAll(); showToast('Metadati salvati.');
+        };
+        $('btnDupRoom').onclick = () => {
+          const r = activeRoom(); const copy = { ...JSON.parse(JSON.stringify(r)), id: uid(), code: normalizeCode(`${r.code}_CP`) || 'COPIA', name: `${r.name} (Copia)`, syncedAt: null, dirty: false };
+          state.rooms.push(copy); switchRoom(copy); showToast('Stanza duplicata.');
+        };
+        $('btnDelRoom').onclick = () => {
+          if (state.rooms.length <= 1) { showToast('Serve almeno una stanza.'); return; }
+          const idx = state.rooms.findIndex(r => r.id === state.activeRoomId); const rem = state.rooms.splice(idx, 1)[0];
+          const fallbackRoom = state.rooms[0]; state.activeRoomId = null; switchRoom(fallbackRoom);
+          $('roomsModal').classList.add('hidden');
+          showToast(`Eliminata "${rem.name}"`, 'Annulla', () => { state.rooms.splice(idx, 0, rem); switchRoom(rem); }, 6000);
+        };
+        $('btnServerSave').onclick = async () => {
+          try {
+            const r = activeRoom();
+            const d = await postJsonSafe(state.settings.roomsEndpoint, { action: 'save', code: r.code, pin: getPin(), room: r });
+            r.dirty = false; r.syncedAt = d.updatedAt || new Date().toISOString(); saveState(); renderRoomsBar(); showToast('Salvata sul server.');
+          } catch (e) { showToast(e.message); }
+        };
+        $('btnServerLoad').onclick = async () => {
+          try {
+            const c = normalizeCode($('serverLoadCode').value); if (!c) { showToast('Codice non valido.'); return; }
+            const d = await postJsonSafe(state.settings.roomsEndpoint, { action: 'load', code: c });
+            if (!d.room) throw new Error('Stanza non trovata.');
+            const nr = upsertServerRoom(c, d.room);
+            if (nr) {
+              const prevId = state.activeRoomId; state.activeRoomId = null;
+              if (prevId === nr.id) { state.activeRoomId = nr.id; saveState(); renderAll(); } else switchRoom(nr);
+              showToast(`Stanza "${nr.name}" caricata dal server.`);
+            }
+          } catch (e) { showToast(e.message); }
+        };
+        $('btnServerList').onclick = async () => {
+          const box = $('serverRoomsList'); box.textContent = ''; box.classList.remove('hidden');
+          try {
+            const d = await postJsonSafe(state.settings.roomsEndpoint, { action: 'list' });
+            const list = d.rooms || [];
+            if (!list.length) { box.textContent = 'Nessuna stanza salvata sul server.'; return; }
+            list.forEach(rm => {
+              const row = document.createElement('div'); row.className = 'server-room-row';
+              const sp = document.createElement('span'); sp.textContent = `${rm.name} (${rm.code})`;
+              const b = document.createElement('button'); b.type = 'button'; b.className = 'btn btn-sm btn-a'; b.textContent = 'Carica';
+              b.onclick = () => { $('serverLoadCode').value = rm.code; $('btnServerLoad').click(); };
+              row.appendChild(sp); row.appendChild(b); box.appendChild(row);
+            });
+          } catch (e) { box.textContent = e.message; }
+        };
+        $('btnServerDelete').onclick = async () => {
+          try {
+            await postJsonSafe(state.settings.roomsEndpoint, { action: 'delete', code: activeRoom().code, pin: getPin() });
+            activeRoom().syncedAt = null; saveState(); renderRoomsBar(); showToast('Eliminata dal server.');
+          } catch (e) { showToast(e.message); }
+        };
+        $('btnCopyRoomLink').onclick = () => {
+          if (!IS_HTTP) { showToast('Disponibile solo quando caricata via http/https.'); return; }
+          const url = `${location.origin}${location.pathname}?stanza=${encodeURIComponent(activeRoom().code)}`;
+          navigator.clipboard?.writeText(url).then(() => showToast('Link stanza copiato.')).catch(() => showToast(`Link: ${url}`));
+        };
+
+        const openPrint = () => { renderPrintContent(); $('printModal').classList.remove('hidden'); };
+        $('btnOpenPrintTop').onclick = openPrint;
+        window.addEventListener('beforeprint', renderPrintContent);
+        document.querySelectorAll('input[name="printScope"]').forEach(el => el.onchange = (e) => { state.printScope = e.target.value; renderPrintContent(); });
+        $('btnDoPrint').onclick = () => { renderPrintContent(); window.print(); };
+        $('btnDlTxt').onclick = () => {
+          const r = activeRoom(); const lines = [`=== ${r.name} (${r.code}) ===`, ''];
+          r.tracks.forEach((t, i) => lines.push(`${i + 1}. ${displayTrack(t)} — https://www.youtube.com/watch?v=${t.videoId}`));
+          downloadFile(lines.join('\n'), `${r.code.toLowerCase()}.txt`, 'text/plain;charset=utf-8');
+        };
+        $('btnDlCsv').onclick = () => {
+          const r = activeRoom();
+          const rows = [['#', 'Artista', 'Titolo', 'BPM', 'Note DJ', 'YouTube ID', 'URL'].map(csvSafe).join(';')];
+          r.tracks.forEach((t, i) => rows.push([i + 1, t.artist, t.title, t.bpm, t.notes, t.videoId, `https://www.youtube.com/watch?v=${t.videoId}`].map(csvSafe).join(';')));
+          downloadFile('\uFEFF' + rows.join('\r\n'), `${r.code.toLowerCase()}.csv`, 'text/csv;charset=utf-8');
+        };
+        const expRoom = () => downloadFile(JSON.stringify({ version: 4, room: activeRoom() }, null, 2), `${activeRoom().code.toLowerCase()}.json`, 'application/json');
+        $('btnExportRoomJson').onclick = expRoom; $('btnExportJsonQuick').onclick = expRoom;
+        $('btnExportAllJson').onclick = () => downloadFile(JSON.stringify({ version: 4, rooms: state.rooms }, null, 2), 'yt-automix-tutte-le-stanze.json', 'application/json');
+        $('btnImportJsonQuick').onclick = () => $('importJsonFile').click();
+        $('importJsonFile').onchange = (e) => {
+          const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+          const rd = new FileReader();
+          rd.onerror = () => showToast('Errore di lettura JSON.');
+          rd.onload = () => {
+            try {
+              const p = JSON.parse(String(rd.result || ''));
+              const arr = Array.isArray(p.rooms) ? p.rooms : (p.room ? [p.room] : [p]);
+              let lastAdded = null;
+              arr.forEach(rm => {
+                if (!rm || typeof rm !== 'object') return;
+                const nr = {
+                  id: uid(), code: normalizeCode(rm.code) || 'IMPORT', name: String(rm.name || 'Importata'),
+                  subtitle: String(rm.subtitle || ''), eventDate: String(rm.eventDate || ''), venue: String(rm.venue || ''), djNotes: String(rm.djNotes || ''),
+                  tracks: (Array.isArray(rm.tracks) ? rm.tracks : []).map(normalizeTrack).filter(Boolean),
+                  updatedAt: new Date().toISOString(), syncedAt: null, dirty: false
+                };
+                state.rooms.push(nr); lastAdded = nr;
+              });
+              if (lastAdded) { switchRoom(lastAdded); showToast('JSON importato.'); } else showToast('Nessuna stanza valida nel JSON.');
+            } catch (_) { showToast('JSON non valido.'); }
+          };
+          rd.readAsText(f, 'UTF-8');
+        };
+
+        document.querySelectorAll('[data-close-modal]').forEach(b => b.onclick = () => $(b.dataset.closeModal).classList.add('hidden'));
+        document.querySelectorAll('.modal-backdrop').forEach(m => m.onclick = (e) => { if (e.target === m) m.classList.add('hidden'); });
+        $('toastClose').onclick = () => $('toast').classList.add('hidden');
+
+        document.addEventListener('keydown', (e) => {
+          const tag = (e.target?.tagName || '').toLowerCase();
+          if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+          if (e.code === 'Space') { e.preventDefault(); $('btnStartPause').click(); }
+          else if (e.key.toLowerCase() === 'n') $('btnNextMix').click();
+          else if (e.key.toLowerCase() === 'm') $(`mute${state.activeDeck}`).click();
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        if (!IS_HTTP) $('fileBanner').classList.remove('hidden');
+        if (IS_IOS) $('iosNotice').classList.remove('hidden');
+        $('sessionPinInput').value = sessionStorage.getItem(PIN_KEY) || '';
+        diag('INFO', 'Boot v4.2.0', { href: location.href, origin: location.origin, online: navigator.onLine });
+        loadState();
+        renderAll();
+        bindEvents();
+        initYouTubeApi(false);
+        loadRoomFromUrlParam();
+      });
+    })();
+  </script>
+</body>
+</html>
