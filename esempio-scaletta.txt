@@ -1,0 +1,6 @@
+=== Esempio Scaletta Anni 80 (Zero API Key) ===
+# Una riga per brano: URL completo, ID da 11 caratteri oppure "Artista - Titolo | URL_O_ID"
+Michael Jackson - Billie Jean | Zi_XLOBDo_Y
+a-ha - Take on Me | https://www.youtube.com/watch?v=djV11Xbc914
+Queen - Another One Bites The Dust | https://music.youtube.com/watch?v=rY0WxgSXdEE
+Rick Astley - Never Gonna Give You Up | dQw4w9WgXcQ
